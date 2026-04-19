@@ -2,1069 +2,215 @@
 <html lang="ru">
 <head>
     <script>
-        window.CYBER_VIS_API_BASE = 'https://api.cybattack.ru';
-        window.CYBER_VIS_WS_URL = 'wss://api.cybattack.ru/ws/monitor';
+        window.CYBER_VIS_API_BASE = "https://api.cybattack.ru";
+        window.CYBER_VIS_WS_URL = "wss://api.cybattack.ru/ws/monitor";
     </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
-    <title>Мониторинг событий безопасности Cyber Vis</title>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <style>
-        :root {
-            --bg-top: #0f172a;
-            --bg-bottom: #111827;
-            --panel: rgba(15, 23, 42, 0.72);
-            --panel-border: rgba(148, 163, 184, 0.18);
-            --text: #e5eefb;
-            --muted: #94a3b8;
-            --accent: #38bdf8;
-            --success: #22c55e;
-            --danger: #ef4444;
-            --warning: #f59e0b;
-            --shadow: 0 24px 50px rgba(15, 23, 42, 0.3);
-        }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
-        body {
-            min-height: 100vh;
-            padding: 24px;
-            color: var(--text);
-            background:
-                radial-gradient(circle at top left, rgba(56, 189, 248, 0.18), transparent 28%),
-                radial-gradient(circle at top right, rgba(239, 68, 68, 0.14), transparent 22%),
-                linear-gradient(135deg, var(--bg-top), var(--bg-bottom));
-            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
-        }
-
-        .container {
-            max-width: 1480px;
-            margin: 0 auto;
-        }
-
-        .header,
-        .panel,
-        .chart-section,
-        .map-section {
-            background: var(--panel);
-            border: 1px solid var(--panel-border);
-            box-shadow: var(--shadow);
-            backdrop-filter: blur(10px);
-        }
-
-        .header {
-            border-radius: 22px;
-            padding: 28px 32px;
-            margin-bottom: 24px;
-        }
-
-        .header h1 {
-            font-size: clamp(2rem, 4vw, 3rem);
-            line-height: 1.05;
-            margin-bottom: 10px;
-            color: #f8fbff;
-        }
-
-        .header p {
-            color: var(--muted);
-            font-size: 1.02rem;
-            max-width: 900px;
-        }
-
-        .connection-status {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            z-index: 1000;
-            padding: 10px 18px;
-            border-radius: 999px;
-            font-size: 0.92rem;
-            font-weight: 600;
-            border: 1px solid transparent;
-            backdrop-filter: blur(12px);
-        }
-
-        .connected {
-            background: rgba(34, 197, 94, 0.12);
-            color: #86efac;
-            border-color: rgba(34, 197, 94, 0.4);
-        }
-
-        .disconnected {
-            background: rgba(239, 68, 68, 0.12);
-            color: #fca5a5;
-            border-color: rgba(239, 68, 68, 0.35);
-        }
-
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 16px;
-            margin-bottom: 24px;
-        }
-
-        .stat-card {
-            background: rgba(15, 23, 42, 0.82);
-            border: 1px solid rgba(148, 163, 184, 0.14);
-            border-radius: 18px;
-            padding: 20px;
-            transition: transform 0.25s ease, border-color 0.25s ease;
-        }
-
-        .stat-card:hover {
-            transform: translateY(-4px);
-            border-color: rgba(56, 189, 248, 0.28);
-        }
-
-        .stat-icon {
-            font-size: 0.8rem;
-            letter-spacing: 0.14em;
-            text-transform: uppercase;
-            color: var(--accent);
-            margin-bottom: 10px;
-        }
-
-        .stat-value {
-            font-size: 2rem;
-            font-weight: 700;
-            margin-bottom: 6px;
-            color: #f8fbff;
-        }
-
-        .stat-label {
-            color: var(--muted);
-            font-size: 0.94rem;
-        }
-
-        .chart-section,
-        .map-section {
-            border-radius: 22px;
-            padding: 26px 28px;
-            margin-bottom: 24px;
-        }
-
-        .section-header {
-            margin-bottom: 20px;
-        }
-
-        .section-header h2 {
-            font-size: 1.6rem;
-            margin-bottom: 8px;
-            color: #f8fbff;
-        }
-
-        .section-header p {
-            color: var(--muted);
-        }
-
-        .chart-container {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 360px;
-        }
-
-        .chart-info {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 14px;
-            margin-top: 20px;
-        }
-
-        .chart-info-item {
-            background: rgba(15, 23, 42, 0.64);
-            border: 1px solid rgba(148, 163, 184, 0.14);
-            border-radius: 16px;
-            padding: 16px;
-            text-align: center;
-        }
-
-        .chart-info-label {
-            color: var(--muted);
-            font-size: 0.92rem;
-            margin-bottom: 8px;
-        }
-
-        .chart-info-value {
-            font-size: 1.9rem;
-            font-weight: 700;
-        }
-
-        .success-value {
-            color: #86efac;
-        }
-
-        .failed-value {
-            color: #fca5a5;
-        }
-
-        .total-value {
-            color: #7dd3fc;
-        }
-
-        .analytics-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px;
-            margin-bottom: 24px;
-        }
-
-        .attempts-section {
-            display: grid;
-            grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);
-            gap: 16px;
-            align-items: start;
-        }
-
-        .attempts-side-column {
-            display: grid;
-            gap: 16px;
-            min-width: 0;
-        }
-
-        .panel {
-            border-radius: 20px;
-            padding: 22px;
-            min-height: 460px;
-            display: flex;
-            flex-direction: column;
-            min-width: 0;
-        }
-
-        .analytics-grid .panel {
-            min-height: 320px;
-        }
-
-        .panel-recent {
-            min-height: 760px;
-        }
-
-        .panel-side {
-            min-height: 372px;
-        }
-
-        .panel-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 18px;
-            padding-bottom: 14px;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
-        }
-
-        .panel-title {
-            font-size: 1.15rem;
-            font-weight: 700;
-        }
-
-        .panel-title-wrap {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-
-        .panel-caption {
-            color: var(--muted);
-            font-size: 0.9rem;
-            line-height: 1.35;
-            max-width: 420px;
-        }
-
-        .panel-count {
-            min-width: 44px;
-            padding: 6px 12px;
-            text-align: center;
-            border-radius: 999px;
-            background: rgba(56, 189, 248, 0.14);
-            color: #7dd3fc;
-            font-weight: 700;
-        }
-
-        .attempts-list {
-            flex: 1;
-            overflow-y: auto;
-            padding-right: 8px;
-        }
-
-        .panel-footer {
-            margin-top: 16px;
-            padding-top: 14px;
-            border-top: 1px solid rgba(148, 163, 184, 0.16);
-        }
-
-        .pagination-controls {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-            flex-wrap: wrap;
-        }
-
-        .pagination-summary {
-            color: var(--muted);
-            font-size: 0.9rem;
-            line-height: 1.4;
-        }
-
-        .pagination-actions {
-            display: flex;
-            gap: 10px;
-        }
-
-        .pagination-button {
-            border: 1px solid rgba(148, 163, 184, 0.2);
-            background: rgba(15, 23, 42, 0.72);
-            color: #e5eefb;
-            border-radius: 999px;
-            padding: 8px 14px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
-        }
-
-        .pagination-button:hover:not(:disabled) {
-            background: rgba(56, 189, 248, 0.16);
-            border-color: rgba(56, 189, 248, 0.28);
-            transform: translateY(-1px);
-        }
-
-        .pagination-button:disabled {
-            opacity: 0.45;
-            cursor: not-allowed;
-            transform: none;
-        }
-
-        .attempt-item {
-            border-radius: 16px;
-            padding: 18px;
-            margin-bottom: 12px;
-            background:
-                linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(15, 23, 42, 0.76)),
-                radial-gradient(circle at top right, rgba(56, 189, 248, 0.08), transparent 28%);
-            border: 1px solid rgba(148, 163, 184, 0.14);
-            border-left: 4px solid #64748b;
-            box-shadow: 0 12px 24px rgba(2, 6, 23, 0.18);
-            animation: slideIn 0.28s ease;
-        }
-
-        .attempt-item.success {
-            border-left-color: var(--success);
-        }
-
-        .attempt-item.failed {
-            border-left-color: var(--danger);
-        }
-
-        .attempt-item.severity-high {
-            box-shadow: 0 16px 30px rgba(239, 68, 68, 0.12);
-        }
-
-        .attempt-item.severity-medium {
-            box-shadow: 0 16px 30px rgba(245, 158, 11, 0.1);
-        }
-
-        .attempt-item.compact {
-            padding: 15px 16px;
-        }
-
-        .attempt-item.compact .attempt-grid {
-            gap: 8px;
-            margin-bottom: 10px;
-        }
-
-        .attempt-item.compact .attempt-field {
-            padding: 10px 11px;
-        }
-
-        .attempt-item.compact .attempt-reason {
-            margin-bottom: 10px;
-            padding: 12px 13px;
-        }
-
-        .attempt-item.compact .attempt-reason-text {
-            display: -webkit-box;
-            overflow: hidden;
-            -webkit-box-orient: vertical;
-            -webkit-line-clamp: 2;
-        }
-
-        .attempt-item.compact .attempt-details {
-            margin-top: 0;
-        }
-
-        .attempt-topline {
-            display: flex;
-            justify-content: space-between;
-            gap: 16px;
-            align-items: flex-start;
-            margin-bottom: 14px;
-        }
-
-        .attempt-top-meta {
-            min-width: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
-
-        .attempt-status {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            min-width: 0;
-        }
-
-        .attempt-dot {
-            width: 11px;
-            height: 11px;
-            border-radius: 999px;
-            flex: 0 0 auto;
-            box-shadow: 0 0 0 4px rgba(148, 163, 184, 0.12);
-            background: #64748b;
-        }
-
-        .attempt-item.success .attempt-dot {
-            background: var(--success);
-            box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.14);
-        }
-
-        .attempt-item.failed .attempt-dot {
-            background: var(--danger);
-            box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.14);
-        }
-
-        .attempt-status-text {
-            min-width: 0;
-        }
-
-        .attempt-status-label {
-            font-size: 1rem;
-            font-weight: 700;
-            color: #f8fbff;
-        }
-
-        .attempt-status-subtitle {
-            color: var(--muted);
-            font-size: 0.85rem;
-            margin-top: 3px;
-        }
-
-        .attempt-badges {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-
-        .attempt-chip {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 5px 10px;
-            border-radius: 999px;
-            font-size: 0.76rem;
-            font-weight: 700;
-            border: 1px solid rgba(148, 163, 184, 0.18);
-            background: rgba(30, 41, 59, 0.62);
-            color: #dbeafe;
-        }
-
-        .attempt-chip.attack {
-            background: rgba(56, 189, 248, 0.12);
-            color: #7dd3fc;
-            border-color: rgba(56, 189, 248, 0.2);
-        }
-
-        .attempt-chip.severity-high,
-        .attempt-chip.severity-critical {
-            background: rgba(239, 68, 68, 0.12);
-            color: #fca5a5;
-            border-color: rgba(239, 68, 68, 0.18);
-        }
-
-        .attempt-chip.severity-medium {
-            background: rgba(245, 158, 11, 0.12);
-            color: #fcd34d;
-            border-color: rgba(245, 158, 11, 0.18);
-        }
-
-        .attempt-chip.severity-low {
-            background: rgba(34, 197, 94, 0.12);
-            color: #86efac;
-            border-color: rgba(34, 197, 94, 0.18);
-        }
-
-        .attempt-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 10px;
-            margin-bottom: 14px;
-        }
-
-        .attempt-field {
-            padding: 12px 13px;
-            border-radius: 14px;
-            background: rgba(15, 23, 42, 0.58);
-            border: 1px solid rgba(148, 163, 184, 0.08);
-        }
-
-        .field-label {
-            display: block;
-            color: var(--muted);
-            font-size: 0.76rem;
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
-            margin-bottom: 6px;
-        }
-
-        .field-value {
-            color: #e2e8f0;
-            font-size: 0.95rem;
-            word-break: break-word;
-        }
-
-        .field-value.mono {
-            font-family: "Consolas", "Courier New", monospace;
-            font-size: 0.9rem;
-            color: #c4e8ff;
-        }
-
-        .attempt-reason {
-            margin-bottom: 14px;
-            padding: 14px 15px;
-            border-radius: 14px;
-            background: rgba(30, 41, 59, 0.58);
-            border: 1px solid rgba(148, 163, 184, 0.12);
-            color: #e5eefb;
-            line-height: 1.5;
-        }
-
-        .attempt-reason-label {
-            display: block;
-            color: var(--muted);
-            font-size: 0.76rem;
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
-            margin-bottom: 6px;
-        }
-
-        .attempt-reason-text {
-            display: block;
-        }
-
-        .attempt-details {
-            margin-top: 8px;
-            border-radius: 14px;
-            border: 1px solid rgba(148, 163, 184, 0.14);
-            background: rgba(15, 23, 42, 0.52);
-            overflow: hidden;
-        }
-
-        .attempt-details summary {
-            list-style: none;
-            cursor: pointer;
-            padding: 12px 14px;
-            color: #cbd5e1;
-            font-weight: 600;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 12px;
-        }
-
-        .attempt-details summary::-webkit-details-marker {
-            display: none;
-        }
-
-        .attempt-details summary::after {
-            content: "Показать";
-            color: #7dd3fc;
-            font-size: 0.84rem;
-            font-weight: 700;
-        }
-
-        .attempt-details[open] summary::after {
-            content: "Скрыть";
-        }
-
-        .attempt-details-body {
-            padding: 0 14px 14px;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .attempt-raw-block {
-            padding: 12px 13px;
-            border-radius: 12px;
-            background: rgba(2, 6, 23, 0.42);
-            border: 1px solid rgba(148, 163, 184, 0.12);
-        }
-
-        .attempt-raw-label {
-            display: block;
-            color: var(--muted);
-            font-size: 0.76rem;
-            text-transform: uppercase;
-            letter-spacing: 0.08em;
-            margin-bottom: 7px;
-        }
-
-        .attempt-raw-content {
-            margin: 0;
-            white-space: pre-wrap;
-            word-break: break-word;
-            font-family: "Consolas", "Courier New", monospace;
-            font-size: 0.86rem;
-            line-height: 1.5;
-            color: #dbeafe;
-            max-height: 220px;
-            overflow: auto;
-        }
-
-        .analytics-item {
-            padding: 14px 0;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
-        }
-
-        .analytics-item:last-child {
-            border-bottom: 0;
-        }
-
-        .analytics-main {
-            display: flex;
-            justify-content: space-between;
-            gap: 12px;
-            align-items: baseline;
-            margin-bottom: 6px;
-        }
-
-        .analytics-title {
-            font-weight: 700;
-            color: #f8fbff;
-            word-break: break-word;
-        }
-
-        .analytics-value {
-            color: #7dd3fc;
-            font-weight: 700;
-            white-space: nowrap;
-        }
-
-        .analytics-meta {
-            color: var(--muted);
-            font-size: 0.9rem;
-            line-height: 1.4;
-        }
-
-        .attempt-header {
-            display: flex;
-            justify-content: space-between;
-            gap: 16px;
-            margin-bottom: 10px;
-        }
-
-        .attempt-username {
-            font-weight: 700;
-            font-size: 1rem;
-        }
-
-        .attempt-time {
-            color: var(--muted);
-            font-size: 0.9rem;
-            text-align: right;
-        }
-
-        .attempt-info {
-            color: #cbd5e1;
-            font-size: 0.92rem;
-        }
-
-        .attempt-info > div + div {
-            margin-top: 8px;
-        }
-
-        .attempt-badge {
-            display: inline-block;
-            padding: 4px 10px;
-            border-radius: 999px;
-            font-size: 0.78rem;
-            font-weight: 700;
-        }
-
-        .badge-success {
-            background: rgba(34, 197, 94, 0.14);
-            color: #86efac;
-        }
-
-        .badge-failed {
-            background: rgba(239, 68, 68, 0.14);
-            color: #fca5a5;
-        }
-
-        #attackMap {
-            width: 100%;
-            height: min(72vh, 720px);
-            min-height: 520px;
-            border-radius: 18px;
-            overflow: hidden;
-            border: 1px solid rgba(148, 163, 184, 0.16);
-            background: #0f172a;
-        }
-
-        .leaflet-container {
-            background: #0f172a;
-        }
-
-        .map-legend {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 16px;
-            justify-content: center;
-            margin-top: 18px;
-            color: var(--muted);
-        }
-
-        .legend-dot {
-            width: 12px;
-            height: 12px;
-            border-radius: 999px;
-            display: inline-block;
-            margin-right: 8px;
-        }
-
-        .legend-success { background: var(--success); }
-        .legend-failed { background: var(--danger); }
-
-        .map-empty-state,
-        .empty-state,
-        .last-update {
-            color: var(--muted);
-            text-align: center;
-        }
-
-        .map-empty-state {
-            margin-top: 14px;
-            font-size: 0.95rem;
-        }
-
-        .empty-state {
-            padding: 40px 16px;
-        }
-
-        .last-update {
-            margin-top: 20px;
-            font-size: 0.92rem;
-        }
-
-        .error-message {
-            background: rgba(239, 68, 68, 0.1);
-            border: 1px solid rgba(239, 68, 68, 0.26);
-            color: #fecaca;
-            border-radius: 16px;
-            padding: 16px;
-            margin-bottom: 16px;
-            text-align: center;
-        }
-
-        .retry-button {
-            margin-top: 10px;
-            padding: 8px 14px;
-            border: 0;
-            border-radius: 999px;
-            background: rgba(56, 189, 248, 0.16);
-            color: #7dd3fc;
-            cursor: pointer;
-            font-weight: 700;
-        }
-
-        .retry-button:hover {
-            background: rgba(56, 189, 248, 0.24);
-        }
-
-        @keyframes slideIn {
-            from {
-                opacity: 0;
-                transform: translateY(10px);
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-            }
-        }
-
-        @media (max-width: 1200px) {
-            .stats-grid {
-                grid-template-columns: repeat(3, minmax(0, 1fr));
-            }
-
-            .analytics-grid,
-            .attempts-section {
-                grid-template-columns: 1fr;
-            }
-
-            .panel-recent,
-            .panel-side {
-                min-height: 460px;
-            }
-        }
-
-        @media (max-width: 840px) {
-            body {
-                padding: 18px;
-            }
-
-            .stats-grid,
-            .chart-info {
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-
-            .attempt-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .attempt-topline {
-                flex-direction: column;
-            }
-
-            .pagination-controls {
-                align-items: stretch;
-            }
-
-            .pagination-actions {
-                width: 100%;
-            }
-
-            .pagination-button {
-                flex: 1;
-            }
-
-            #attackMap {
-                min-height: 420px;
-                height: 58vh;
-            }
-        }
-
-        @media (max-width: 560px) {
-            .stats-grid,
-            .chart-info {
-                grid-template-columns: 1fr;
-            }
-
-            .connection-status {
-                position: static;
-                margin-bottom: 16px;
-                display: inline-block;
-            }
-        }
-    </style>
+    <title>Cyber Vis — Краткая сводка</title>
+    <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-    <div class="container">
-        <div class="header">
-            <h1>Мониторинг событий безопасности в реальном времени</h1>
-            <p>
-                События аутентификации и подозрительная активность поступают из API и журналов событий,
-                классифицируются на backend, сохраняются в SQLite и передаются на дашборд через WebSocket.
-            </p>
-        </div>
+    <div class="page-shell summary-layout">
+        <section class="hero">
+            <article class="hero-copy surface">
+                <div class="eyebrow">Cyber Vis / Краткая сводка</div>
+                <h1>Главная страница без перегруза</h1>
+                <p>
+                    Теперь стартовый экран показывает только ключевые показатели. Нажми на нужную карточку,
+                    и откроется отдельная страница с деталями именно по этой метрике, без длинной общей ленты.
+                </p>
 
-        <div class="connection-status disconnected" id="wsStatus">Подключение...</div>
-        <div id="errorContainer"></div>
+                <div class="hero-actions">
+                    <a class="button primary" href="monitor.html">Открыть полный монитор</a>
+                    <button class="ghost-button" id="refreshButton" type="button">Обновить сводку</button>
+                    <div class="status-pill" id="apiStatus">Проверяю API...</div>
+                </div>
+            </article>
 
-        <div class="stats-grid" id="statsGrid">
-            <div class="stat-card">
-                <div class="stat-icon">все</div>
-                <div class="stat-value" id="totalAttempts">0</div>
-                <div class="stat-label">Всего событий</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">усп</div>
-                <div class="stat-value" id="successfulAttempts">0</div>
-                <div class="stat-label">Успешные входы</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">ошб</div>
-                <div class="stat-value" id="failedAttempts">0</div>
-                <div class="stat-label">Неудачные события</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">риск</div>
-                <div class="stat-value" id="highSeverityEvents">0</div>
-                <div class="stat-label">Высокая критичность</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">поль</div>
-                <div class="stat-value" id="uniqueUsers">0</div>
-                <div class="stat-label">Уникальные учетные записи</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">ip</div>
-                <div class="stat-value" id="uniqueIPs">0</div>
-                <div class="stat-label">Уникальные IP</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">лог</div>
-                <div class="stat-value" id="logSources">0</div>
-                <div class="stat-label">Источники журналов</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">1h</div>
-                <div class="stat-value" id="lastHourAttempts">0</div>
-                <div class="stat-label">Событий за час</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">10m</div>
-                <div class="stat-value" id="last10MinAttempts">0</div>
-                <div class="stat-label">Событий за 10 минут</div>
-            </div>
-        </div>
+            <aside class="hero-side surface">
+                <div>
+                    <div class="eyebrow">Живой статус</div>
+                    <p class="section-copy" id="summaryHint">
+                        Подготавливаю краткую рекомендацию по текущему состоянию системы.
+                    </p>
+                </div>
 
-        <div class="chart-section">
-            <div class="section-header">
-                <h2>Структура событий и атак</h2>
-                <p>Диаграмма показывает распределение попыток аутентификации и выявленных шаблонов атак в текущем наборе данных.</p>
-            </div>
-
-            <div class="chart-container">
-                <canvas id="totalChart"></canvas>
-            </div>
-
-            <div class="chart-info">
-                <div class="chart-info-item">
-                    <div class="chart-info-label">Успешные</div>
-                    <div class="chart-info-value success-value" id="chartSuccessful">0</div>
-                </div>
-                <div class="chart-info-item">
-                    <div class="chart-info-label">Неудачные</div>
-                    <div class="chart-info-value failed-value" id="chartFailed">0</div>
-                </div>
-                <div class="chart-info-item">
-                    <div class="chart-info-label">Всего</div>
-                    <div class="chart-info-value total-value" id="chartTotal">0</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="analytics-grid">
-            <div class="panel">
-                <div class="panel-header">
-                    <div class="panel-title">Источники журналов</div>
-                    <div class="panel-count" id="analyticsLogSourceCount">0</div>
-                </div>
-                <div class="attempts-list" id="analyticsLogSources">
-                    <div class="empty-state">Загрузка аналитики...</div>
-                </div>
-            </div>
-
-            <div class="panel">
-                <div class="panel-header">
-                    <div class="panel-title">Сводка по критичности</div>
-                    <div class="panel-count" id="analyticsSeverityCount">0</div>
-                </div>
-                <div class="attempts-list" id="analyticsSeverity">
-                    <div class="empty-state">Загрузка аналитики...</div>
-                </div>
-            </div>
-
-            <div class="panel">
-                <div class="panel-header">
-                    <div class="panel-title">Самые активные IP-источники</div>
-                    <div class="panel-count" id="analyticsIpsCount">0</div>
-                </div>
-                <div class="attempts-list" id="analyticsTopIps">
-                    <div class="empty-state">Загрузка аналитики...</div>
-                </div>
-            </div>
-
-            <div class="panel">
-                <div class="panel-header">
-                    <div class="panel-title">Целевые учетные записи</div>
-                    <div class="panel-count" id="analyticsUsersCount">0</div>
-                </div>
-                <div class="attempts-list" id="analyticsTopUsers">
-                    <div class="empty-state">Загрузка аналитики...</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="map-section">
-            <div class="section-header">
-                <h2>География источников атак</h2>
-                <p>Маркеры используют точную IP-геолокацию, а при ее отсутствии переходят к центру страны.</p>
-            </div>
-            <div id="attackMap"></div>
-            <div class="map-legend">
-                <span><span class="legend-dot legend-success"></span>успешное событие</span>
-                <span><span class="legend-dot legend-failed"></span>неудачное событие или атакующая активность</span>
-            </div>
-            <div class="map-empty-state" id="mapEmptyState">
-                Координаты появятся после поступления событий с публичных IP-адресов.
-            </div>
-        </div>
-
-        <div class="attempts-section">
-            <div class="panel panel-recent">
-                <div class="panel-header">
-                    <div class="panel-title-wrap">
-                        <div class="panel-title">Последние события</div>
-                        <div class="panel-caption">Компактная хронологическая лента с разбивкой по страницам, чтобы список не превращался в бесконечную колонку.</div>
+                <div class="pulse-grid">
+                    <div class="pulse-card">
+                        <span class="pulse-label">Последнее обновление</span>
+                        <span class="pulse-value" id="heroLastUpdate">--</span>
                     </div>
-                    <div class="panel-count" id="recentAttemptsCount">0</div>
-                </div>
-                <div class="attempts-list" id="recentAttemptsList">
-                    <div class="empty-state">Загрузка событий...</div>
-                </div>
-                <div class="panel-footer">
-                    <div class="pagination-controls">
-                        <div class="pagination-summary" id="recentAttemptsPageInfo">Подготавливаю список событий...</div>
-                        <div class="pagination-actions">
-                            <button class="pagination-button" id="recentAttemptsPrev" type="button">Назад</button>
-                            <button class="pagination-button" id="recentAttemptsNext" type="button">Дальше</button>
-                        </div>
+                    <div class="pulse-card">
+                        <span class="pulse-label">Учетные записи</span>
+                        <span class="pulse-value" id="heroUniqueUsers">0</span>
+                    </div>
+                    <div class="pulse-card">
+                        <span class="pulse-label">Событий за 10 минут</span>
+                        <span class="pulse-value" id="heroLastTenMinutes">0</span>
+                    </div>
+                    <div class="pulse-card">
+                        <span class="pulse-label">Высокий риск</span>
+                        <span class="pulse-value" id="heroHighSeverity">0</span>
                     </div>
                 </div>
+            </aside>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Метрики</div>
+                    <h2>Открой только тот показатель, который нужен сейчас</h2>
+                </div>
+                <p>
+                    Каждая плитка ведет на отдельную страницу: там только профильная информация,
+                    кнопка назад и быстрый переход в полный монитор, если понадобится весь экран сразу.
+                </p>
+            </div>
+        </section>
+
+        <section class="stats-grid">
+            <a class="stat-card" href="detail.html?metric=total_attempts">
+                <span class="stat-icon">all</span>
+                <span class="stat-value" id="cardTotalAttempts">0</span>
+                <span class="stat-label">Всего событий</span>
+                <p class="stat-description">Свежие записи и структура типов атак без лишних блоков на одном экране.</p>
+                <div class="stat-foot">
+                    <span class="mini-badge">Поток</span>
+                    <span class="stat-action">Открыть разбор</span>
+                </div>
+            </a>
+
+            <a class="stat-card stat-theme-success" href="detail.html?metric=successful">
+                <span class="stat-icon">ok</span>
+                <span class="stat-value" id="cardSuccessfulAttempts">0</span>
+                <span class="stat-label">Успешные входы</span>
+                <p class="stat-description">Фокус только на легитимных событиях аутентификации и связанных аккаунтах.</p>
+                <div class="stat-foot">
+                    <span class="mini-badge">Доступ</span>
+                    <span class="stat-action">Открыть разбор</span>
+                </div>
+            </a>
+
+            <a class="stat-card stat-theme-danger" href="detail.html?metric=failed">
+                <span class="stat-icon">err</span>
+                <span class="stat-value" id="cardFailedAttempts">0</span>
+                <span class="stat-label">Неудачные события</span>
+                <p class="stat-description">Ошибки авторизации, подозрительные записи и самые активные IP в одном месте.</p>
+                <div class="stat-foot">
+                    <span class="mini-badge">Инциденты</span>
+                    <span class="stat-action">Открыть разбор</span>
+                </div>
+            </a>
+
+            <a class="stat-card stat-theme-warning" href="detail.html?metric=high_severity">
+                <span class="stat-icon">risk</span>
+                <span class="stat-value" id="cardHighSeverity">0</span>
+                <span class="stat-label">Высокая критичность</span>
+                <p class="stat-description">Отдельный экран для событий high и critical, без спокойных и фоновых записей.</p>
+                <div class="stat-foot">
+                    <span class="mini-badge">Приоритет</span>
+                    <span class="stat-action">Открыть разбор</span>
+                </div>
+            </a>
+
+            <a class="stat-card stat-theme-violet" href="detail.html?metric=unique_users">
+                <span class="stat-icon">usr</span>
+                <span class="stat-value" id="cardUniqueUsers">0</span>
+                <span class="stat-label">Учетные записи</span>
+                <p class="stat-description">Разбор по пользователям, чтобы смотреть картину по субъектам доступа, а не по шуму.</p>
+                <div class="stat-foot">
+                    <span class="mini-badge">Аккаунты</span>
+                    <span class="stat-action">Открыть разбор</span>
+                </div>
+            </a>
+
+            <a class="stat-card stat-theme-danger" href="detail.html?metric=unique_ips">
+                <span class="stat-icon">ip</span>
+                <span class="stat-value" id="cardUniqueIps">0</span>
+                <span class="stat-label">Уникальные IP</span>
+                <p class="stat-description">Адреса-источники, подозрительные IP и реальные события, где они встречаются.</p>
+                <div class="stat-foot">
+                    <span class="mini-badge">Источники</span>
+                    <span class="stat-action">Открыть разбор</span>
+                </div>
+            </a>
+
+            <a class="stat-card" href="detail.html?metric=log_sources">
+                <span class="stat-icon">log</span>
+                <span class="stat-value" id="cardLogSources">0</span>
+                <span class="stat-label">Источники журналов</span>
+                <p class="stat-description">Какие каналы поставляют данные и как backend видит распределение логов.</p>
+                <div class="stat-foot">
+                    <span class="mini-badge">Архитектура</span>
+                    <span class="stat-action">Открыть разбор</span>
+                </div>
+            </a>
+
+            <a class="stat-card stat-theme-warning" href="detail.html?metric=last_hour">
+                <span class="stat-icon">1h</span>
+                <span class="stat-value" id="cardLastHour">0</span>
+                <span class="stat-label">Событий за час</span>
+                <p class="stat-description">Короткое окно для оперативного контроля, когда не нужен полный мониторинг дня.</p>
+                <div class="stat-foot">
+                    <span class="mini-badge">Оперативно</span>
+                    <span class="stat-action">Открыть разбор</span>
+                </div>
+            </a>
+
+            <a class="stat-card stat-theme-warning" href="detail.html?metric=last_10_min">
+                <span class="stat-icon">10m</span>
+                <span class="stat-value" id="cardLastTenMinutes">0</span>
+                <span class="stat-label">Событий за 10 минут</span>
+                <p class="stat-description">Самый короткий временной срез: удобно смотреть текущую волну активности без длинной прокрутки.</p>
+                <div class="stat-foot">
+                    <span class="mini-badge">Realtime</span>
+                    <span class="stat-action">Открыть разбор</span>
+                </div>
+            </a>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Быстрые маршруты</div>
+                    <h2>Переходы по сценарию работы</h2>
+                </div>
+                <p>
+                    Если нужна не одна метрика, а сразу рабочий режим, используйте эти короткие маршруты.
+                </p>
             </div>
 
-            <div class="attempts-side-column">
-                <div class="panel panel-side">
-                    <div class="panel-header">
-                        <div class="panel-title-wrap">
-                            <div class="panel-title">Поток в реальном времени</div>
-                            <div class="panel-caption">Новые события появляются сверху сразу после прихода по WebSocket.</div>
-                        </div>
-                        <div class="panel-count" id="liveAttemptsCount">0</div>
-                    </div>
-                    <div class="attempts-list" id="liveAttemptsList">
-                        <div class="empty-state">Ожидание новых событий...</div>
-                    </div>
-                </div>
+            <div class="route-grid">
+                <a class="route-card" href="detail.html?metric=failed">
+                    <h3>Проверить инциденты</h3>
+                    <p>Сразу открыть неудачные события и IP-источники, которые стоит разобрать в первую очередь.</p>
+                </a>
 
-                <div class="panel panel-side">
-                    <div class="panel-header">
-                        <div class="panel-title-wrap">
-                            <div class="panel-title">Заблокированные IP</div>
-                            <div class="panel-caption">Список адресов, которые система временно или постоянно ограничила.</div>
-                        </div>
-                        <div class="panel-count" id="blockedIpsCount">0</div>
-                    </div>
-                    <div class="attempts-list" id="blockedIpsList">
-                        <div class="empty-state">Активных блокировок нет</div>
-                    </div>
-                </div>
+                <a class="route-card" href="detail.html?metric=unique_users">
+                    <h3>Разобрать аккаунты</h3>
+                    <p>Посмотреть, какие учетные записи чаще всего фигурируют в потоке и где нужна дополнительная проверка.</p>
+                </a>
+
+                <a class="route-card" href="detail.html?metric=log_sources">
+                    <h3>Показать архитектуру</h3>
+                    <p>Сфокусироваться на каналах поступления данных и удобно использовать это в описании проекта.</p>
+                </a>
+
+                <a class="route-card" href="monitor.html">
+                    <h3>Полный монитор</h3>
+                    <p>Вернуться к режиму со всеми панелями сразу: карта, поток, блокировки и общая оперативная витрина.</p>
+                </a>
             </div>
+        </section>
+
+        <div class="footer-note">
+            Последнее обновление сводки: <span id="lastUpdate">--</span>
         </div>
-
-        <div class="last-update" id="lastUpdate">Последнее обновление: --</div>
     </div>
 
-    <script src="app.js"></script>
+    <script src="summary.js"></script>
 </body>
 </html>
