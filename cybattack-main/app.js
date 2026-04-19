@@ -6,10 +6,6 @@
         ? window.CYBER_VIS_WS_URL
         : (location.protocol === 'https:' ? `wss://${location.host}/ws/monitor` : `ws://${location.host}/ws/monitor`);
 
-    console.log('🚀 Страница загружена');
-    console.log('API_BASE:', apiBase);
-    console.log('WS_URL:', wsUrl);
-
     let ws = null;
     let totalChart = null;
     let reconnectTimer = null;
@@ -18,6 +14,7 @@
     let attemptsRefreshTimer = null;
     let blockedRefreshTimer = null;
     let mapRefreshTimer = null;
+    let analyticsRefreshTimer = null;
     let attackMap = null;
     let attackMarkersLayer = null;
 
@@ -28,28 +25,48 @@
 
     const maxLiveAttempts = 20;
     const maxRecentAttempts = 20;
+
     const countryCoordinates = {
-        'Netherlands': [52.1326, 5.2913],
+        Netherlands: [52.1326, 5.2913],
         'The Netherlands': [52.1326, 5.2913],
-        'Russia': [61.524, 105.3188],
+        Russia: [61.524, 105.3188],
         'Russian Federation': [61.524, 105.3188],
         'United States': [37.0902, -95.7129],
         'United States of America': [37.0902, -95.7129],
-        'Germany': [51.1657, 10.4515],
-        'France': [46.2276, 2.2137],
+        Germany: [51.1657, 10.4515],
+        France: [46.2276, 2.2137],
         'United Kingdom': [55.3781, -3.436],
-        'Poland': [51.9194, 19.1451],
-        'Finland': [61.9241, 25.7482],
-        'Sweden': [60.1282, 18.6435],
-        'China': [35.8617, 104.1954],
-        'India': [20.5937, 78.9629],
-        'Brazil': [-14.235, -51.9253],
-        'Canada': [56.1304, -106.3468],
-        'Japan': [36.2048, 138.2529],
+        Poland: [51.9194, 19.1451],
+        Finland: [61.9241, 25.7482],
+        Sweden: [60.1282, 18.6435],
+        China: [35.8617, 104.1954],
+        India: [20.5937, 78.9629],
+        Brazil: [-14.235, -51.9253],
+        Canada: [56.1304, -106.3468],
+        Japan: [36.2048, 138.2529],
         'South Korea': [35.9078, 127.7669],
-        'Turkey': [38.9637, 35.2433],
-        'Ukraine': [48.3794, 31.1656],
-        'Kazakhstan': [48.0196, 66.9237]
+        Turkey: [38.9637, 35.2433],
+        Ukraine: [48.3794, 31.1656],
+        Kazakhstan: [48.0196, 66.9237],
+        'Republic of Lithuania': [55.1694, 23.8813]
+    };
+
+    const attackTypeLabels = {
+        successful_login: 'Успешный вход',
+        suspicious_success: 'Подозрительный успешный вход',
+        failed_login: 'Ошибка авторизации',
+        brute_force: 'Brute force',
+        password_spraying: 'Password spraying',
+        account_enumeration: 'Перебор пользователей'
+    };
+
+    const attackTypeColors = {
+        successful_login: '#22c55e',
+        suspicious_success: '#f59e0b',
+        failed_login: '#ef4444',
+        brute_force: '#f97316',
+        password_spraying: '#ec4899',
+        account_enumeration: '#8b5cf6'
     };
 
     const byId = (id) => document.getElementById(id);
@@ -69,6 +86,7 @@
         .replace(/'/g, '&#039;');
 
     const isSuccessful = (attempt) => attempt?.success === true || attempt?.success === 1 || attempt?.success === '1';
+    const formatAttackTypeLabel = (attackType) => attackTypeLabels[attackType] || attackType || 'security_event';
 
     const hasExactCoordinates = (attempt) => {
         const latitude = Number(attempt?.latitude);
@@ -98,14 +116,12 @@
         return null;
     };
 
-    const hasCoordinates = (attempt) => Boolean(resolveCoordinates(attempt));
-
     const formatLocation = (attempt) => {
         const parts = [attempt?.city, attempt?.country].filter(Boolean);
         return parts.length > 0 ? parts.join(', ') : 'Неизвестно';
     };
 
-    const setMapEmptyState = (visible, text = 'Координаты появятся после попыток входа с публичных IP-адресов.') => {
+    const setMapEmptyState = (visible, text = 'Координаты появятся после поступления событий с публичных IP-адресов.') => {
         const element = byId('mapEmptyState');
         if (!element) return;
         element.textContent = text;
@@ -116,10 +132,10 @@
         const statusElement = byId('wsStatus');
         if (!statusElement) return;
         if (connected) {
-            statusElement.textContent = '🟢 Подключено';
-            statusElement.className = 'connection-status connected pulse';
+            statusElement.textContent = 'WebSocket подключен';
+            statusElement.className = 'connection-status connected';
         } else {
-            statusElement.textContent = '🔴 Не подключено';
+            statusElement.textContent = 'WebSocket недоступен';
             statusElement.className = 'connection-status disconnected';
         }
     };
@@ -129,9 +145,9 @@
         if (!errorContainer) return;
         errorContainer.innerHTML = `
             <div class="error-message">
-                <strong>⚠️ Ошибка:</strong> ${message}
+                <strong>Ошибка:</strong> ${escapeHtml(message)}
                 <br>
-                <button class="retry-button" onclick="retryConnection()">Повторить подключение</button>
+                <button class="retry-button" onclick="retryConnection()">Переподключиться</button>
             </div>
         `;
     };
@@ -152,44 +168,51 @@
 
     const updateStats = (stats) => {
         if (!stats) return;
-        setText('totalAttempts', stats.total_attempts ?? stats.total ?? 0);
-        setText('successfulAttempts', stats.successful ?? stats.login_attempts?.successful ?? 0);
-        setText('failedAttempts', stats.failed ?? stats.login_attempts?.failed ?? 0);
+        setText('totalAttempts', stats.total_attempts ?? 0);
+        setText('successfulAttempts', stats.successful ?? 0);
+        setText('failedAttempts', stats.failed ?? 0);
         setText('uniqueUsers', stats.unique_users ?? 0);
         setText('uniqueIPs', stats.unique_ips ?? 0);
-        setText('lastHourAttempts', stats.last_hour ?? stats.last_24h?.total ?? 0);
+        setText('highSeverityEvents', stats.high_severity ?? 0);
+        setText('logSources', stats.log_sources ?? 0);
+        setText('lastHourAttempts', stats.last_hour ?? 0);
         setText('last10MinAttempts', stats.last_10_min ?? 0);
     };
 
     const createAttemptElement = (attempt) => {
         const attemptElement = document.createElement('div');
-        attemptElement.className = `attempt-item ${attempt.success ? 'success' : 'failed'}`;
+        attemptElement.className = `attempt-item ${isSuccessful(attempt) ? 'success' : 'failed'}`;
 
-        const timestampValue = attempt.timestamp || attempt.attempt_time || attempt.created_at || new Date().toISOString();
+        const timestampValue = attempt.attempt_time || attempt.timestamp || attempt.created_at || new Date().toISOString();
         const time = new Date(timestampValue);
-        const timeStr = time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-        const dateStr = time.toLocaleDateString();
         const locationText = formatLocation(attempt);
-        const attackTypeText = attempt.attack_type ? ` · ${attempt.attack_type}` : '';
+        const attackTypeText = attempt.attack_type ? ` · ${formatAttackTypeLabel(attempt.attack_type)}` : '';
         const threatText = attempt.threat_level ? ` · ${attempt.threat_level}` : '';
+        const sourceText = [
+            attempt.log_source,
+            attempt.source_host,
+            attempt.service_name,
+            attempt.event_id ? `event ${attempt.event_id}` : null
+        ].filter(Boolean).join(' · ');
 
         attemptElement.innerHTML = `
             <div class="attempt-header">
-                <div class="attempt-username">${attempt.username || 'Неизвестно'}</div>
-                <div class="attempt-time">${dateStr} ${timeStr}</div>
+                <div class="attempt-username">${escapeHtml(attempt.username || 'unknown')}</div>
+                <div class="attempt-time">${time.toLocaleDateString()} ${time.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
             </div>
             <div class="attempt-info">
                 <div>
-                    <span class="attempt-badge ${attempt.success ? 'badge-success' : 'badge-failed'}">
-                        ${attempt.success ? '✅ Успешно' : '❌ Неудачно'}
+                    <span class="attempt-badge ${isSuccessful(attempt) ? 'badge-success' : 'badge-failed'}">
+                        ${isSuccessful(attempt) ? 'Успешно' : 'Инцидент'}
                     </span>
-                    <span style="margin-left: 10px;">${attempt.reason || ''}</span>
+                    <span style="margin-left:10px;">${escapeHtml(attempt.reason || '')}</span>
                 </div>
                 <div>
-                    <span>${attempt.client_type || ''}</span>
-                    <span style="margin-left:12px;color:#888;">IP: ${attempt.ip_address || (attempt.client_info && attempt.client_info.ip_address) || '---'}</span>
-                    <span style="margin-left:12px;color:#999;">🌍 ${locationText}${attackTypeText}${threatText}</span>
+                    <span>${escapeHtml(attempt.client_type || '')}</span>
+                    <span style="margin-left:12px;color:#94a3b8;">IP: ${escapeHtml(attempt.ip_address || '---')}</span>
+                    <span style="margin-left:12px;color:#94a3b8;">🌍 ${escapeHtml(locationText)}${escapeHtml(attackTypeText)}${escapeHtml(threatText)}</span>
                 </div>
+                ${sourceText ? `<div style="color:#7dd3fc;">📝 ${escapeHtml(sourceText)}</div>` : ''}
             </div>
         `;
 
@@ -219,24 +242,131 @@
         container.innerHTML = '';
         const items = Array.isArray(ips) ? ips : [];
         if (items.length === 0) {
-            container.innerHTML = '<div class="empty-state">Нет заблокированных IP</div>';
+            container.innerHTML = '<div class="empty-state">Активных блокировок нет</div>';
         } else {
             items.forEach((item) => {
                 const element = document.createElement('div');
                 element.className = 'attempt-item failed';
                 element.innerHTML = `
                     <div class="attempt-header">
-                        <div class="attempt-username">${item.ip_address || '---'}</div>
+                        <div class="attempt-username">${escapeHtml(item.ip_address || '---')}</div>
                         <div class="attempt-time">${item.blocked_until ? new Date(item.blocked_until).toLocaleString() : ''}</div>
                     </div>
                     <div class="attempt-info">
-                        <div>${item.reason || ''}</div>
+                        <div>${escapeHtml(item.reason || '')}</div>
                     </div>
                 `;
                 container.appendChild(element);
             });
         }
         setText('blockedIpsCount', items.length);
+    };
+
+    const severityLabels = {
+        critical: 'Critical',
+        high: 'High',
+        medium: 'Medium',
+        low: 'Low',
+        unknown: 'Unknown'
+    };
+
+    const formatDateTime = (value) => {
+        if (!value) return '---';
+        const date = new Date(value);
+        return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString();
+    };
+
+    const renderAnalyticsList = (listId, countId, items, renderItem, emptyText = 'No data') => {
+        const container = byId(listId);
+        if (!container) return;
+
+        const normalizedItems = Array.isArray(items) ? items : [];
+        container.innerHTML = '';
+
+        if (normalizedItems.length === 0) {
+            container.innerHTML = `<div class="empty-state">${escapeHtml(emptyText)}</div>`;
+        } else {
+            normalizedItems.forEach((item) => {
+                const element = document.createElement('div');
+                element.className = 'analytics-item';
+                element.innerHTML = renderItem(item);
+                container.appendChild(element);
+            });
+        }
+
+        if (countId) {
+            setText(countId, normalizedItems.length);
+        }
+    };
+
+    const updateAnalyticsSummary = (summary) => {
+        if (!summary) return;
+
+        renderAnalyticsList(
+            'analyticsLogSources',
+            'analyticsLogSourceCount',
+            summary.log_sources,
+            (item) => `
+                <div class="analytics-main">
+                    <div class="analytics-title">${escapeHtml(item.source || 'unknown')}</div>
+                    <div class="analytics-value">${escapeHtml(item.count ?? 0)}</div>
+                </div>
+                <div class="analytics-meta">Events from this source</div>
+            `,
+            'No log sources yet'
+        );
+
+        renderAnalyticsList(
+            'analyticsSeverity',
+            'analyticsSeverityCount',
+            summary.severity_breakdown,
+            (item) => `
+                <div class="analytics-main">
+                    <div class="analytics-title">${escapeHtml(severityLabels[item.key] || item.key || 'Unknown')}</div>
+                    <div class="analytics-value">${escapeHtml(item.count ?? 0)}</div>
+                </div>
+                <div class="analytics-meta">Recorded events with this threat level</div>
+            `,
+            'No severity data yet'
+        );
+
+        renderAnalyticsList(
+            'analyticsTopIps',
+            'analyticsIpsCount',
+            summary.top_attacker_ips,
+            (item) => `
+                <div class="analytics-main">
+                    <div class="analytics-title">${escapeHtml(item.ip_address || '---')}</div>
+                    <div class="analytics-value">${escapeHtml(item.failed_events ?? 0)} fail</div>
+                </div>
+                <div class="analytics-meta">
+                    ${escapeHtml([item.city, item.country].filter(Boolean).join(', ') || 'Unknown location')}
+                    | targets: ${escapeHtml(item.targeted_accounts ?? 0)}
+                    | high severity: ${escapeHtml(item.high_severity_events ?? 0)}
+                    | last seen: ${escapeHtml(formatDateTime(item.last_seen))}
+                </div>
+            `,
+            'No hostile IP activity yet'
+        );
+
+        renderAnalyticsList(
+            'analyticsTopUsers',
+            'analyticsUsersCount',
+            summary.top_targeted_accounts,
+            (item) => `
+                <div class="analytics-main">
+                    <div class="analytics-title">${escapeHtml(item.username || 'unknown')}</div>
+                    <div class="analytics-value">${escapeHtml(item.failed_events ?? 0)} fail</div>
+                </div>
+                <div class="analytics-meta">
+                    total: ${escapeHtml(item.total_events ?? 0)}
+                    | success: ${escapeHtml(item.successful_events ?? 0)}
+                    | source IPs: ${escapeHtml(item.source_ips ?? 0)}
+                    | last seen: ${escapeHtml(formatDateTime(item.last_seen))}
+                </div>
+            `,
+            'No targeted accounts yet'
+        );
     };
 
     const initAttackMap = () => {
@@ -258,21 +388,21 @@
     };
 
     const createMapPopup = (attempt) => {
-        const status = isSuccessful(attempt) ? '✅ Успешная попытка' : '❌ Неудачная попытка';
+        const status = isSuccessful(attempt) ? 'Успешное событие' : 'Инцидент безопасности';
         const location = formatLocation(attempt);
-        const timeValue = attempt.attempt_time || attempt.timestamp || new Date().toISOString();
-        const time = new Date(timeValue).toLocaleString();
         const coordinates = resolveCoordinates(attempt);
+        const sourceText = [attempt.log_source, attempt.source_host, attempt.service_name].filter(Boolean).join(' · ');
 
         return `
-            <strong>${status}</strong><br>
-            Пользователь: ${escapeHtml(attempt.username || 'Неизвестно')}<br>
+            <strong>${escapeHtml(status)}</strong><br>
+            Пользователь: ${escapeHtml(attempt.username || 'unknown')}<br>
             IP: ${escapeHtml(attempt.ip_address || '---')}<br>
             Локация: ${escapeHtml(location)}<br>
             Точность: ${escapeHtml(coordinates?.precision || 'нет координат')}<br>
-            Тип: ${escapeHtml(attempt.attack_type || 'login_attempt')}<br>
+            Тип атаки: ${escapeHtml(formatAttackTypeLabel(attempt.attack_type))}<br>
             Угроза: ${escapeHtml(attempt.threat_level || 'low')}<br>
-            Время: ${escapeHtml(time)}
+            ${sourceText ? `Источник: ${escapeHtml(sourceText)}<br>` : ''}
+            Время: ${escapeHtml(new Date(attempt.attempt_time || Date.now()).toLocaleString())}
         `;
     };
 
@@ -289,7 +419,7 @@
             radius: isApproximate ? 12 : 9,
             color,
             fillColor: color,
-            fillOpacity: isApproximate ? 0.55 : 0.85,
+            fillOpacity: isApproximate ? 0.5 : 0.85,
             weight: 2,
             dashArray: isApproximate ? '5 5' : null
         });
@@ -321,21 +451,20 @@
     const fetchJson = async (path) => {
         const response = await fetch(`${apiBase}${path}`);
         if (!response.ok) {
-            throw new Error(`HTTP ошибка: ${response.status}`);
+            throw new Error(`HTTP ${response.status}`);
         }
         return response.json();
     };
 
     const loadStats = async () => {
         try {
-            console.log('🔄 Обновление данных статистики...');
             const data = await fetchJson('/api/stats');
             if (data.success) {
                 updateStats(data.data);
                 updateLastUpdateTime();
             }
         } catch (error) {
-            console.error('❌ Ошибка загрузки статистики:', error);
+            console.error('Ошибка загрузки статистики:', error);
         }
     };
 
@@ -347,7 +476,7 @@
                 renderAttemptsList(recentAttempts, 'recentAttemptsList', 'recentAttemptsCount');
             }
         } catch (error) {
-            console.error('❌ Ошибка загрузки попыток:', error);
+            console.error('Ошибка загрузки событий:', error);
         }
     };
 
@@ -359,47 +488,43 @@
                 renderBlockedIps(blockedIps);
             }
         } catch (error) {
-            console.error('❌ Ошибка загрузки заблокированных IP:', error);
+            console.error('Ошибка загрузки блокировок:', error);
         }
     };
 
-    const loadAttackMapData = async () => {
+    const loadAnalyticsSummary = async () => {
         try {
-            let data;
-            try {
-                data = await fetchJson('/api/attack-map?limit=200');
-            } catch (error) {
-                console.warn('⚠️ /api/attack-map недоступен, использую /api/attempts:', error);
-                data = await fetchJson('/api/attempts?limit=200');
-            }
-
+            const data = await fetchJson('/api/analytics/summary?limit=8');
             if (data.success) {
-                attackMapAttempts = data.data || [];
-                renderAttackMap(attackMapAttempts);
+                updateAnalyticsSummary(data.data);
             }
         } catch (error) {
-            console.error('❌ Ошибка загрузки карты атак:', error);
+            console.error('Analytics summary load failed:', error);
         }
     };
 
     const initChart = () => {
         const canvas = byId('totalChart');
         if (!canvas || !window.Chart) return;
+
         totalChart = new Chart(canvas, {
             type: 'doughnut',
             data: {
-                labels: ['Успешные', 'Неудачные'],
+                labels: ['Успешные входы', 'Ошибки авторизации'],
                 datasets: [{
                     data: [0, 0],
-                    backgroundColor: ['#4ade80', '#f87171'],
+                    backgroundColor: ['#22c55e', '#ef4444'],
                     borderWidth: 0
                 }]
             },
             options: {
                 responsive: true,
+                maintainAspectRatio: false,
                 plugins: {
                     legend: {
-                        labels: { color: '#ffffff' }
+                        labels: {
+                            color: '#e5eefb'
+                        }
                     }
                 }
             }
@@ -411,67 +536,106 @@
         const successful = total.successful ?? 0;
         const failed = total.failed ?? 0;
         const totalCount = total.total ?? (successful + failed);
+        const attackTypes = Array.isArray(chartData?.attack_types)
+            ? chartData.attack_types.filter((item) => Number(item.count) > 0)
+            : [];
+
         setText('chartSuccessful', successful);
         setText('chartFailed', failed);
         setText('chartTotal', totalCount);
-        if (totalChart) {
+
+        if (!totalChart) return;
+
+        if (attackTypes.length > 0) {
+            totalChart.data.labels = attackTypes.map((item) => item.label);
+            totalChart.data.datasets[0].data = attackTypes.map((item) => item.count);
+            totalChart.data.datasets[0].backgroundColor = attackTypes.map((item) => attackTypeColors[item.key] || '#38bdf8');
+        } else {
+            totalChart.data.labels = ['Успешные входы', 'Ошибки авторизации'];
             totalChart.data.datasets[0].data = [successful, failed];
-            totalChart.update();
+            totalChart.data.datasets[0].backgroundColor = ['#22c55e', '#ef4444'];
         }
+
+        totalChart.update();
     };
 
     const loadChartData = async () => {
         try {
-            console.log('📈 Обновляю данные графика...');
             const data = await fetchJson('/api/chart_data');
             if (data.success) {
                 updateChartValues(data.data);
             }
         } catch (error) {
-            console.error('❌ Ошибка загрузки данных графика:', error);
+            console.error('Ошибка загрузки диаграммы:', error);
+        }
+    };
+
+    const loadAttackMapData = async () => {
+        try {
+            const data = await fetchJson('/api/attack-map?limit=200');
+            if (data.success) {
+                attackMapAttempts = data.data || [];
+                renderAttackMap(attackMapAttempts);
+            }
+        } catch (error) {
+            console.error('Ошибка загрузки карты:', error);
+        }
+    };
+
+    const pushRealtimeEvent = (attempt) => {
+        liveAttempts.unshift(attempt);
+        if (liveAttempts.length > maxLiveAttempts) {
+            liveAttempts = liveAttempts.slice(0, maxLiveAttempts);
+        }
+
+        recentAttempts.unshift(attempt);
+        if (recentAttempts.length > maxRecentAttempts) {
+            recentAttempts = recentAttempts.slice(0, maxRecentAttempts);
+        }
+
+        renderAttemptsList(liveAttempts, 'liveAttemptsList', 'liveAttemptsCount');
+        renderAttemptsList(recentAttempts, 'recentAttemptsList', 'recentAttemptsCount');
+
+        if (addAttemptMarker(attempt)) {
+            attackMapAttempts.unshift(attempt);
+            attackMapAttempts = attackMapAttempts.slice(0, 200);
+            setMapEmptyState(false);
+            const coordinates = resolveCoordinates(attempt);
+            if (attackMap && coordinates) {
+                attackMap.panTo([coordinates.latitude, coordinates.longitude], { animate: true });
+            }
         }
     };
 
     const handleWebSocketMessage = (message) => {
         if (!message || !message.type) return;
-        console.log('📨 WebSocket сообщение:', message.type);
+
         if (message.type === 'init') {
             updateStats(message.data?.stats);
             updateChartValues(message.data?.chart_data);
+            updateAnalyticsSummary(message.data?.analytics_summary);
             recentAttempts = message.data?.recent_attempts || [];
             renderAttemptsList(recentAttempts, 'recentAttemptsList', 'recentAttemptsCount');
-            if (recentAttempts.some(hasCoordinates)) {
+            if (recentAttempts.length > 0) {
                 renderAttackMap(recentAttempts);
             }
             updateLastUpdateTime();
             return;
         }
-        if (message.type === 'login_attempt' && message.data) {
-            liveAttempts.unshift(message.data);
-            if (liveAttempts.length > maxLiveAttempts) {
-                liveAttempts = liveAttempts.slice(0, maxLiveAttempts);
-            }
-            recentAttempts.unshift(message.data);
-            if (recentAttempts.length > maxRecentAttempts) {
-                recentAttempts = recentAttempts.slice(0, maxRecentAttempts);
-            }
-            renderAttemptsList(liveAttempts, 'liveAttemptsList', 'liveAttemptsCount');
-            renderAttemptsList(recentAttempts, 'recentAttemptsList', 'recentAttemptsCount');
-            if (addAttemptMarker(message.data)) {
-                attackMapAttempts.unshift(message.data);
-                attackMapAttempts = attackMapAttempts.slice(0, 200);
-                setMapEmptyState(false);
-                const coordinates = resolveCoordinates(message.data);
-                attackMap.panTo([coordinates.latitude, coordinates.longitude], { animate: true });
-            }
+
+        if ((message.type === 'login_attempt' || message.type === 'security_event') && message.data) {
+            pushRealtimeEvent(message.data);
             loadStats();
             loadChartData();
+            loadAnalyticsSummary();
             return;
         }
+
         if (message.type === 'ip_blocked') {
             loadBlockedIps();
             return;
         }
+
         if (message.type === 'stats_update') {
             updateStats(message.data);
             updateLastUpdateTime();
@@ -482,22 +646,22 @@
         if (ws) {
             ws.close();
         }
+
         ws = new WebSocket(wsUrl);
         ws.onopen = () => {
             setConnectionStatus(true);
             clearError();
-            console.log('✅ Подключено к WebSocket');
+            console.log('WebSocket connected');
         };
         ws.onmessage = (event) => {
             try {
-                const data = JSON.parse(event.data);
-                handleWebSocketMessage(data);
+                handleWebSocketMessage(JSON.parse(event.data));
             } catch (error) {
-                console.error('❌ Ошибка парсинга WebSocket:', error);
+                console.error('Ошибка парсинга WebSocket:', error);
             }
         };
         ws.onerror = (error) => {
-            console.error('❌ WebSocket ошибка:', error);
+            console.error('WebSocket error:', error);
             setConnectionStatus(false);
         };
         ws.onclose = () => {
@@ -514,6 +678,7 @@
         loadRecentAttempts();
         loadBlockedIps();
         loadChartData();
+        loadAnalyticsSummary();
         loadAttackMapData();
     };
 
@@ -532,6 +697,7 @@
         attemptsRefreshTimer = setInterval(loadRecentAttempts, 15000);
         blockedRefreshTimer = setInterval(loadBlockedIps, 30000);
         chartRefreshTimer = setInterval(loadChartData, 15000);
+        analyticsRefreshTimer = setInterval(loadAnalyticsSummary, 15000);
         mapRefreshTimer = setInterval(loadAttackMapData, 30000);
     });
 })();

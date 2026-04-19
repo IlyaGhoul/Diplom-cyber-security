@@ -16,12 +16,23 @@ For direct launch in a local network or behind a router without a domain, this r
 - The backend must therefore be available over `https://` as well
 - `Caddy` terminates TLS for `api.<your-domain>` and proxies to FastAPI in Docker
 - SQLite is stored in Docker volume `sqlite_data`
+- Security event lines can be ingested from log files through `POST /api/events/ingest`
+- Log events are classified into attack types such as `failed_login`, `brute_force`, `password_spraying`, and `account_enumeration`
+- The dashboard now includes an analytics summary for log sources, threat severity, top attacker IPs, and targeted accounts
 
 Browser-facing endpoints:
 
 - frontend: `https://<github-pages-site>`
 - API: `https://api.<your-domain>/`
 - WebSocket: `wss://api.<your-domain>/ws/monitor`
+
+Backend analytics endpoints:
+
+- `GET /api/stats`
+- `GET /api/chart_data`
+- `GET /api/attack-map`
+- `GET /api/analytics/summary`
+- `POST /api/events/ingest`
 
 A static or public IP alone is not enough for GitHub Pages. The browser needs the API on an HTTPS domain such as `https://api.cybattack.ru/`, not on a raw `http://` IP address.
 
@@ -142,6 +153,22 @@ On Linux or macOS:
 export CYBER_VIS_API_BASE="https://api.cybattack.ru/"
 python3 ./cyber-vis/desktop_app.py
 ```
+
+## Event Log Ingestion
+
+To demonstrate the diploma workflow "event logs -> analysis -> visualization -> SQLite", the project now includes a simple log watcher:
+
+```powershell
+docker compose -f compose.yaml exec -T api python /app/cyber-vis/log_watcher.py --file /app/cyber-vis/demo_security.log --api-base http://127.0.0.1:8000 --log-source demo_security --once
+```
+
+What this does:
+
+- reads new lines from a log file
+- sends each line to `POST /api/events/ingest`
+- parses Linux auth log lines and Windows Security-style lines
+- enriches events with geolocation and attack classification
+- stores them in SQLite and pushes updates through WebSocket
 
 ## Notes
 

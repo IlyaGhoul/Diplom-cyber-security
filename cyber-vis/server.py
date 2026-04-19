@@ -1,4 +1,4 @@
-"""FastAPI server with WebSocket monitoring for Cyber Vis."""
+"""FastAPI server for real-time security event visualization."""
 
 from __future__ import annotations
 
@@ -15,11 +15,13 @@ from typing import Optional
 
 import requests
 import uvicorn
-from fastapi import FastAPI, Request, Response, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 from database import db
+from log_parser import parse_security_event
+
 
 for stream in (sys.stdout, sys.stderr):
     if hasattr(stream, "reconfigure"):
@@ -29,7 +31,7 @@ for stream in (sys.stdout, sys.stderr):
             pass
 
 
-app = FastAPI(title="Login Monitor API", version="1.0")
+app = FastAPI(title="Cyber Vis Security Events API", version="2.0")
 
 logger = logging.getLogger("cyber_vis")
 if not logger.handlers:
@@ -65,6 +67,16 @@ class LoginRequest(BaseModel):
 class LoginResponse(BaseModel):
     success: bool
     message: str
+
+
+class SecurityLogIngestRequest(BaseModel):
+    raw_message: str
+    log_source: Optional[str] = None
+    source_host: Optional[str] = None
+    service_name: Optional[str] = None
+    client_type: str = "log_agent"
+    user_agent: Optional[str] = "log_watcher/1.0"
+    ingest_method: str = "log_watcher"
 
 
 def extract_client_ip(headers: dict[str, str], fallback: str) -> str:
@@ -134,7 +146,6 @@ def build_geo_fallback(ip_address: str) -> dict[str, object]:
 
 
 def get_geo_by_ip(ip_address: str) -> dict[str, object]:
-    """Resolve country/city/coordinates for a public IP."""
     fallback = build_geo_fallback(ip_address)
 
     if not ip_address or not is_public_ip(ip_address):
@@ -158,10 +169,47 @@ def get_geo_by_ip(ip_address: str) -> dict[str, object]:
     return fallback
 
 
-def classify_attempt(success: bool, failed_attempts_before: int) -> tuple[str, str]:
+def reason_mentions_unknown_user(reason: str) -> bool:
+    normalized = (reason or "").strip().lower()
+    return any(
+        marker in normalized
+        for marker in (
+            "пользователь не найден",
+            "invalid user",
+            "unknown user",
+            "not found",
+        )
+    )
+
+
+def classify_attempt(
+    success: bool,
+    failure_context: dict | None = None,
+    username: str | None = None,
+    reason: str = "",
+) -> tuple[str, str]:
+    failure_context = failure_context or {}
+    total_failures = int(failure_context.get("total_failures", 0) or 0)
+    usernames = set(failure_context.get("usernames") or [])
+    unknown_user_failures = int(failure_context.get("unknown_user_failures", 0) or 0)
+
+    if username:
+        usernames.add(username)
+    if reason_mentions_unknown_user(reason):
+        unknown_user_failures += 1
+
     if success:
+        if total_failures >= 3:
+            return "suspicious_success", "medium"
         return "successful_login", "low"
-    if failed_attempts_before >= 2:
+
+    total_failures += 1
+
+    if total_failures >= 5 and len(usernames) >= 3:
+        return "password_spraying", "high"
+    if unknown_user_failures >= 3:
+        return "account_enumeration", "high"
+    if total_failures >= 3:
         return "brute_force", "high"
     return "failed_login", "medium"
 
@@ -175,8 +223,16 @@ def fetch_attempt_row(attempt_id: int) -> dict:
         return dict(row) if row else {}
 
 
+def build_analytics_summary(limit: int = 8) -> dict:
+    return {
+        "severity_breakdown": db.get_severity_breakdown(),
+        "log_sources": db.get_log_source_breakdown(limit),
+        "top_attacker_ips": db.get_top_attacker_ips(limit),
+        "top_targeted_accounts": db.get_top_targeted_accounts(limit),
+    }
+
+
 async def backfill_attempt_enrichment(limit: int = 500) -> int:
-    """Fill missing geo/classification fields for existing SQLite rows."""
     attempts = await asyncio.to_thread(db.get_attempts_missing_enrichment, limit)
     if not attempts:
         return 0
@@ -220,7 +276,12 @@ async def backfill_attempt_enrichment(limit: int = 500) -> int:
                     attempt["attempt_time"],
                     15,
                 )
-            attack_type, threat_level = classify_attempt(bool(attempt.get("success")), failed_attempts_before)
+            attack_type, threat_level = classify_attempt(
+                bool(attempt.get("success")),
+                failure_context={"total_failures": failed_attempts_before},
+                username=attempt.get("username"),
+                reason=attempt.get("reason", ""),
+            )
             if not attempt.get("attack_type"):
                 updates["attack_type"] = attack_type
             if not attempt.get("threat_level"):
@@ -232,6 +293,83 @@ async def backfill_attempt_enrichment(limit: int = 500) -> int:
                 updated_count += 1
 
     return updated_count
+
+
+async def persist_event_record(event_payload: dict) -> dict:
+    attempt_id = db.add_attempt(
+        username=event_payload["username"],
+        ip_address=event_payload.get("ip_address"),
+        client_type=event_payload.get("client_type", "log_agent"),
+        success=event_payload.get("success", False),
+        reason=event_payload.get("reason", ""),
+        user_agent=event_payload.get("user_agent", ""),
+        metadata=event_payload.get("metadata"),
+        country=event_payload.get("country"),
+        city=event_payload.get("city"),
+        latitude=event_payload.get("latitude"),
+        longitude=event_payload.get("longitude"),
+        attack_type=event_payload.get("attack_type"),
+        threat_level=event_payload.get("threat_level"),
+        log_source=event_payload.get("log_source", "api_login"),
+        source_host=event_payload.get("source_host"),
+        service_name=event_payload.get("service_name"),
+        event_category=event_payload.get("event_category", "authentication"),
+        raw_message=event_payload.get("raw_message"),
+        ingest_method=event_payload.get("ingest_method", "api"),
+        event_id=event_payload.get("event_id"),
+        attempt_time=event_payload.get("attempt_time"),
+    )
+
+    attempt_data = await asyncio.to_thread(fetch_attempt_row, attempt_id)
+    if attempt_data:
+        attempt_data["success"] = bool(attempt_data["success"])
+
+    timestamp = datetime.now().isoformat()
+    await manager.broadcast({"type": "login_attempt", "data": attempt_data, "timestamp": timestamp})
+    await manager.broadcast({"type": "security_event", "data": attempt_data, "timestamp": timestamp})
+    return attempt_data
+
+
+async def apply_auto_blocking(ip_address: str):
+    if not ip_address:
+        return None
+
+    failed_count_15min = db.get_failed_attempts_count(ip_address, minutes=15)
+    failed_count_60min = db.get_failed_attempts_count(ip_address, minutes=60)
+
+    if failed_count_60min >= 10:
+        db.add_ip_block(
+            ip_address,
+            reason="Слишком много неудачных попыток (10+ за час)",
+            duration_minutes=24 * 60,
+            is_permanent=False,
+        )
+        await manager.broadcast(
+            {
+                "type": "ip_blocked",
+                "data": {"ip_address": ip_address, "reason": "10+ ошибок за час"},
+                "timestamp": datetime.now().isoformat(),
+            }
+        )
+        return "⏱️ IP заблокирован на 24 часа из-за многочисленных ошибок."
+
+    if failed_count_15min >= 3:
+        db.add_ip_block(
+            ip_address,
+            reason="Слишком много неудачных попыток (3+ за 15 мин)",
+            duration_minutes=10,
+            is_permanent=False,
+        )
+        await manager.broadcast(
+            {
+                "type": "ip_blocked",
+                "data": {"ip_address": ip_address, "reason": "3+ ошибки за 15 минут"},
+                "timestamp": datetime.now().isoformat(),
+            }
+        )
+        return "⏱️ IP заблокирован на 10 минут из-за частых ошибок. Попробуйте позже."
+
+    return None
 
 
 class ConnectionManager:
@@ -346,91 +484,119 @@ async def login(request: LoginRequest, http_request: Request):
         reason = "Неверный пароль" if request.username in USERS else "Пользователь не найден"
         message = "Неверный логин или пароль"
 
-    failed_attempts_before = 0 if is_valid else db.get_failed_attempts_count(client_ip, minutes=15)
-    attack_type, threat_level = classify_attempt(is_valid, failed_attempts_before)
+    failure_context = db.get_failure_context(client_ip, minutes=15) if client_ip else {}
+    attack_type, threat_level = classify_attempt(
+        is_valid,
+        failure_context=failure_context,
+        username=request.username,
+        reason=reason,
+    )
     geo = await asyncio.to_thread(get_geo_by_ip, client_ip)
 
-    attempt_id = db.add_attempt(
-        username=request.username,
-        ip_address=client_ip,
-        client_type=request.client_type,
-        success=is_valid,
-        reason=reason,
-        user_agent=request.user_agent,
-        country=geo["country"],
-        city=geo["city"],
-        latitude=geo["latitude"],
-        longitude=geo["longitude"],
-        attack_type=attack_type,
-        threat_level=threat_level,
-        metadata={
-            "timestamp": datetime.now().isoformat(),
-            "client_info": {
-                "type": request.client_type,
-                "user_agent": request.user_agent,
-                "ip_address": client_ip,
-            },
-            "geo": geo,
+    await persist_event_record(
+        {
+            "username": request.username,
+            "ip_address": client_ip,
+            "client_type": request.client_type,
+            "success": is_valid,
+            "reason": reason,
+            "user_agent": request.user_agent,
+            "country": geo["country"],
+            "city": geo["city"],
+            "latitude": geo["latitude"],
+            "longitude": geo["longitude"],
             "attack_type": attack_type,
             "threat_level": threat_level,
-        },
-    )
-
-    if not is_valid:
-        failed_count_15min = db.get_failed_attempts_count(client_ip, minutes=15)
-        failed_count_60min = db.get_failed_attempts_count(client_ip, minutes=60)
-
-        if failed_count_15min >= 3:
-            db.add_ip_block(
-                client_ip,
-                reason="Слишком много неудачных попыток (3+ за 15 мин)",
-                duration_minutes=10,
-                is_permanent=False,
-            )
-            await manager.broadcast(
-                {
-                    "type": "ip_blocked",
-                    "data": {"ip_address": client_ip, "reason": "3+ ошибки за 15 минут"},
-                    "timestamp": datetime.now().isoformat(),
-                }
-            )
-            return LoginResponse(
-                success=False,
-                message="⏱️ IP заблокирован на 10 минут из-за частых ошибок. Попробуйте позже.",
-            )
-
-        if failed_count_60min >= 10:
-            db.add_ip_block(
-                client_ip,
-                reason="Слишком много неудачных попыток (10+ за час)",
-                duration_minutes=24 * 60,
-                is_permanent=False,
-            )
-            await manager.broadcast(
-                {
-                    "type": "ip_blocked",
-                    "data": {"ip_address": client_ip, "reason": "10+ ошибок за час"},
-                    "timestamp": datetime.now().isoformat(),
-                }
-            )
-            return LoginResponse(
-                success=False,
-                message="⏱️ IP заблокирован на 24 часа из-за многочисленных ошибок.",
-            )
-
-    attempt_data = await asyncio.to_thread(fetch_attempt_row, attempt_id)
-    if attempt_data:
-        attempt_data["success"] = bool(attempt_data["success"])
-
-    await manager.broadcast(
-        {
-            "type": "login_attempt",
-            "data": attempt_data,
-            "timestamp": datetime.now().isoformat(),
+            "log_source": "api_login",
+            "source_host": http_request.url.hostname if http_request.url else None,
+            "service_name": "web_login",
+            "event_category": "authentication",
+            "ingest_method": "api",
+            "metadata": {
+                "timestamp": datetime.now().isoformat(),
+                "client_info": {
+                    "type": request.client_type,
+                    "user_agent": request.user_agent,
+                    "ip_address": client_ip,
+                },
+                "geo": geo,
+                "attack_type": attack_type,
+                "threat_level": threat_level,
+            },
         }
     )
 
+    if not is_valid:
+        block_message = await apply_auto_blocking(client_ip)
+        if block_message:
+            return LoginResponse(success=False, message=block_message)
+
     return LoginResponse(success=is_valid, message=message)
+
+
+@app.post("/api/events/ingest")
+async def ingest_security_event(request: SecurityLogIngestRequest):
+    parsed_event = parse_security_event(
+        request.raw_message,
+        log_source=request.log_source,
+        source_host=request.source_host,
+    )
+    if not parsed_event:
+        raise HTTPException(status_code=400, detail="Не удалось распознать формат строки журнала")
+
+    client_ip = parsed_event.get("ip_address")
+    failure_context = db.get_failure_context(client_ip, minutes=15) if client_ip else {}
+    attack_type, threat_level = classify_attempt(
+        bool(parsed_event.get("success")),
+        failure_context=failure_context,
+        username=parsed_event.get("username"),
+        reason=parsed_event.get("reason", ""),
+    )
+    if parsed_event.get("event_id") == "4740":
+        attack_type, threat_level = "brute_force", "high"
+
+    geo = await asyncio.to_thread(get_geo_by_ip, client_ip)
+    attempt_data = await persist_event_record(
+        {
+            "username": parsed_event.get("username") or "unknown",
+            "ip_address": client_ip,
+            "client_type": request.client_type,
+            "success": bool(parsed_event.get("success")),
+            "reason": parsed_event.get("reason", "Событие безопасности"),
+            "user_agent": request.user_agent,
+            "country": geo["country"],
+            "city": geo["city"],
+            "latitude": geo["latitude"],
+            "longitude": geo["longitude"],
+            "attack_type": attack_type,
+            "threat_level": threat_level,
+            "log_source": parsed_event.get("log_source") or request.log_source or "log_ingest",
+            "source_host": parsed_event.get("source_host") or request.source_host,
+            "service_name": parsed_event.get("service_name") or request.service_name,
+            "event_category": parsed_event.get("event_category") or "authentication",
+            "raw_message": request.raw_message,
+            "ingest_method": request.ingest_method,
+            "event_id": parsed_event.get("event_id"),
+            "attempt_time": parsed_event.get("attempt_time"),
+            "metadata": {
+                "timestamp": datetime.now().isoformat(),
+                "parser_result": parsed_event.get("metadata", {}),
+                "log_source": parsed_event.get("log_source") or request.log_source,
+                "source_host": parsed_event.get("source_host") or request.source_host,
+            },
+        }
+    )
+
+    block_message = None
+    if not parsed_event.get("success"):
+        block_message = await apply_auto_blocking(client_ip)
+
+    return {
+        "success": True,
+        "data": attempt_data,
+        "blocked_message": block_message,
+        "timestamp": datetime.now().isoformat(),
+    }
 
 
 @app.get("/api/stats")
@@ -477,39 +643,29 @@ async def get_blocked_ips():
 
 @app.get("/api/chart_data")
 async def get_chart_data():
-    with sqlite3.connect(db.db_path) as conn:
-        cursor = conn.cursor()
-        try:
-            cursor.execute(
-                """
-                SELECT
-                    COUNT(CASE WHEN success = 1 THEN 1 END) AS successful,
-                    COUNT(CASE WHEN success = 0 THEN 1 END) AS failed
-                FROM login_attempts
-                """
-            )
-            row = cursor.fetchone()
-            successful = row[0] or 0
-            failed = row[1] or 0
+    stats = db.get_stats()
+    attack_types = db.get_attack_type_breakdown()
+    return {
+        "success": True,
+        "data": {
+            "total": {
+                "successful": stats["successful"],
+                "failed": stats["failed"],
+                "total": stats["total_attempts"],
+            },
+            "attack_types": attack_types,
+        },
+        "timestamp": datetime.now().isoformat(),
+    }
 
-            return {
-                "success": True,
-                "data": {
-                    "total": {
-                        "successful": successful,
-                        "failed": failed,
-                        "total": successful + failed,
-                    }
-                },
-                "timestamp": datetime.now().isoformat(),
-            }
-        except Exception as exc:
-            logger.error("Chart data error: %s", exc)
-            return {
-                "success": False,
-                "error": str(exc),
-                "timestamp": datetime.now().isoformat(),
-            }
+
+@app.get("/api/analytics/summary")
+async def get_analytics_summary(limit: int = 8):
+    return {
+        "success": True,
+        "data": build_analytics_summary(limit),
+        "timestamp": datetime.now().isoformat(),
+    }
 
 
 @app.websocket("/ws/monitor")
@@ -529,8 +685,10 @@ async def websocket_monitor(websocket: WebSocket):
                             "successful": current_stats["successful"],
                             "failed": current_stats["failed"],
                             "total": current_stats["total_attempts"],
-                        }
+                        },
+                        "attack_types": db.get_attack_type_breakdown(),
                     },
+                    "analytics_summary": build_analytics_summary(),
                 },
                 "timestamp": datetime.now().isoformat(),
             },
@@ -576,14 +734,16 @@ async def websocket_monitor(websocket: WebSocket):
 @app.get("/")
 async def root():
     return {
-        "service": "Login Monitor API",
-        "version": "1.0",
+        "service": "Cyber Vis Security Events API",
+        "version": "2.0",
         "endpoints": {
             "login": "POST /api/auth/login",
+            "event_ingest": "POST /api/events/ingest",
             "stats": "GET /api/stats",
             "attempts": "GET /api/attempts",
             "attack_map": "GET /api/attack-map",
             "chart_data": "GET /api/chart_data",
+            "analytics_summary": "GET /api/analytics/summary",
             "websocket": "WS /ws/monitor",
         },
         "demo_users": list(RAW_USERS.keys()),
