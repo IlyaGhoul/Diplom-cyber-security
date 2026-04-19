@@ -218,8 +218,15 @@
 
         .attempts-section {
             display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
+            grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);
             gap: 16px;
+            align-items: start;
+        }
+
+        .attempts-side-column {
+            display: grid;
+            gap: 16px;
+            min-width: 0;
         }
 
         .panel {
@@ -228,10 +235,19 @@
             min-height: 460px;
             display: flex;
             flex-direction: column;
+            min-width: 0;
         }
 
         .analytics-grid .panel {
             min-height: 320px;
+        }
+
+        .panel-recent {
+            min-height: 760px;
+        }
+
+        .panel-side {
+            min-height: 372px;
         }
 
         .panel-header {
@@ -278,6 +294,54 @@
             padding-right: 8px;
         }
 
+        .panel-footer {
+            margin-top: 16px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(148, 163, 184, 0.16);
+        }
+
+        .pagination-controls {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .pagination-summary {
+            color: var(--muted);
+            font-size: 0.9rem;
+            line-height: 1.4;
+        }
+
+        .pagination-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        .pagination-button {
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            background: rgba(15, 23, 42, 0.72);
+            color: #e5eefb;
+            border-radius: 999px;
+            padding: 8px 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .pagination-button:hover:not(:disabled) {
+            background: rgba(56, 189, 248, 0.16);
+            border-color: rgba(56, 189, 248, 0.28);
+            transform: translateY(-1px);
+        }
+
+        .pagination-button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            transform: none;
+        }
+
         .attempt-item {
             border-radius: 16px;
             padding: 18px;
@@ -305,6 +369,35 @@
 
         .attempt-item.severity-medium {
             box-shadow: 0 16px 30px rgba(245, 158, 11, 0.1);
+        }
+
+        .attempt-item.compact {
+            padding: 15px 16px;
+        }
+
+        .attempt-item.compact .attempt-grid {
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .attempt-item.compact .attempt-field {
+            padding: 10px 11px;
+        }
+
+        .attempt-item.compact .attempt-reason {
+            margin-bottom: 10px;
+            padding: 12px 13px;
+        }
+
+        .attempt-item.compact .attempt-reason-text {
+            display: -webkit-box;
+            overflow: hidden;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+        }
+
+        .attempt-item.compact .attempt-details {
+            margin-top: 0;
         }
 
         .attempt-topline {
@@ -460,6 +553,10 @@
             text-transform: uppercase;
             letter-spacing: 0.08em;
             margin-bottom: 6px;
+        }
+
+        .attempt-reason-text {
+            display: block;
         }
 
         .attempt-details {
@@ -712,6 +809,11 @@
             .attempts-section {
                 grid-template-columns: 1fr;
             }
+
+            .panel-recent,
+            .panel-side {
+                min-height: 460px;
+            }
         }
 
         @media (max-width: 840px) {
@@ -730,6 +832,18 @@
 
             .attempt-topline {
                 flex-direction: column;
+            }
+
+            .pagination-controls {
+                align-items: stretch;
+            }
+
+            .pagination-actions {
+                width: 100%;
+            }
+
+            .pagination-button {
+                flex: 1;
             }
 
             #attackMap {
@@ -897,42 +1011,53 @@
         </div>
 
         <div class="attempts-section">
-            <div class="panel">
+            <div class="panel panel-recent">
                 <div class="panel-header">
                     <div class="panel-title-wrap">
                         <div class="panel-title">Последние события</div>
-                        <div class="panel-caption">Хронологическая лента инцидентов с краткой сводкой и раскрываемыми деталями.</div>
+                        <div class="panel-caption">Компактная хронологическая лента с разбивкой по страницам, чтобы список не превращался в бесконечную колонку.</div>
                     </div>
                     <div class="panel-count" id="recentAttemptsCount">0</div>
                 </div>
                 <div class="attempts-list" id="recentAttemptsList">
                     <div class="empty-state">Загрузка событий...</div>
                 </div>
-            </div>
-
-            <div class="panel">
-                <div class="panel-header">
-                    <div class="panel-title-wrap">
-                        <div class="panel-title">Поток в реальном времени</div>
-                        <div class="panel-caption">Новые события появляются сверху сразу после прихода по WebSocket.</div>
+                <div class="panel-footer">
+                    <div class="pagination-controls">
+                        <div class="pagination-summary" id="recentAttemptsPageInfo">Подготавливаю список событий...</div>
+                        <div class="pagination-actions">
+                            <button class="pagination-button" id="recentAttemptsPrev" type="button">Назад</button>
+                            <button class="pagination-button" id="recentAttemptsNext" type="button">Дальше</button>
+                        </div>
                     </div>
-                    <div class="panel-count" id="liveAttemptsCount">0</div>
-                </div>
-                <div class="attempts-list" id="liveAttemptsList">
-                    <div class="empty-state">Ожидание новых событий...</div>
                 </div>
             </div>
 
-            <div class="panel">
-                <div class="panel-header">
-                    <div class="panel-title-wrap">
-                        <div class="panel-title">Заблокированные IP</div>
-                        <div class="panel-caption">Список адресов, которые система временно или постоянно ограничила.</div>
+            <div class="attempts-side-column">
+                <div class="panel panel-side">
+                    <div class="panel-header">
+                        <div class="panel-title-wrap">
+                            <div class="panel-title">Поток в реальном времени</div>
+                            <div class="panel-caption">Новые события появляются сверху сразу после прихода по WebSocket.</div>
+                        </div>
+                        <div class="panel-count" id="liveAttemptsCount">0</div>
                     </div>
-                    <div class="panel-count" id="blockedIpsCount">0</div>
+                    <div class="attempts-list" id="liveAttemptsList">
+                        <div class="empty-state">Ожидание новых событий...</div>
+                    </div>
                 </div>
-                <div class="attempts-list" id="blockedIpsList">
-                    <div class="empty-state">Активных блокировок нет</div>
+
+                <div class="panel panel-side">
+                    <div class="panel-header">
+                        <div class="panel-title-wrap">
+                            <div class="panel-title">Заблокированные IP</div>
+                            <div class="panel-caption">Список адресов, которые система временно или постоянно ограничила.</div>
+                        </div>
+                        <div class="panel-count" id="blockedIpsCount">0</div>
+                    </div>
+                    <div class="attempts-list" id="blockedIpsList">
+                        <div class="empty-state">Активных блокировок нет</div>
+                    </div>
                 </div>
             </div>
         </div>

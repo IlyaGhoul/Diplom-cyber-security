@@ -24,9 +24,11 @@
     let recentAttempts = [];
     let blockedIps = [];
     let attackMapAttempts = [];
+    let recentAttemptsPage = 1;
 
     const maxLiveAttempts = 20;
     const maxRecentAttempts = 20;
+    const recentAttemptsPageSize = 5;
 
     const countryCoordinates = {
         Netherlands: [52.1326, 5.2913],
@@ -295,7 +297,8 @@
         `;
     };
 
-    const createAttemptElement = (attempt) => {
+    const createAttemptElement = (attempt, options = {}) => {
+        const compact = options.compact === true;
         const attemptElement = document.createElement("div");
         const successful = isSuccessful(attempt);
         const severityKey = getSeverityKey(attempt.threat_level);
@@ -319,6 +322,13 @@
             buildAttemptField("Клиент", formatClientType(attempt.client_type)),
             buildAttemptField("Источник", sourceSummary || formatLogSource(attempt.log_source)),
             buildAttemptField("Категория", attempt.event_category || "authentication"),
+        ].filter(Boolean).join("");
+
+        const compactOverviewGrid = [
+            buildAttemptField("Пользователь", attempt.username || "неизвестно"),
+            buildAttemptField("IP-адрес", attempt.ip_address || "---", { mono: true }),
+            buildAttemptField("Локация", locationText),
+            buildAttemptField("Источник", sourceSummary || formatLogSource(attempt.log_source)),
         ].filter(Boolean).join("");
 
         const detailGrid = [
@@ -351,7 +361,7 @@
             formatLogSource(attempt.log_source),
         ].filter(Boolean).join(" · ");
 
-        attemptElement.className = `attempt-item ${successful ? "success" : "failed"} severity-${severityKey}`;
+        attemptElement.className = `attempt-item ${successful ? "success" : "failed"} severity-${severityKey}${compact ? " compact" : ""}`;
         attemptElement.innerHTML = `
             <div class="attempt-topline">
                 <div class="attempt-top-meta">
@@ -371,11 +381,11 @@
                 <div class="attempt-time">${escapeHtml(formatDateTime(timestampValue))}</div>
             </div>
             <div class="attempt-grid">
-                ${overviewGrid}
+                ${compact ? compactOverviewGrid : overviewGrid}
             </div>
             <div class="attempt-reason">
                 <span class="attempt-reason-label">Причина / описание</span>
-                ${escapeHtml(attempt.reason || "Причина не указана")}
+                <span class="attempt-reason-text">${escapeHtml(attempt.reason || "Причина не указана")}</span>
             </div>
             ${detailsSection}
         `;
@@ -383,7 +393,7 @@
         return attemptElement;
     };
 
-    const renderAttemptsList = (attempts, listId, countId) => {
+    const renderAttemptsList = (attempts, listId, countId, options = {}) => {
         const container = byId(listId);
         if (!container) return;
 
@@ -393,12 +403,101 @@
             container.innerHTML = '<div class="empty-state">Нет данных</div>';
         } else {
             items.forEach((attempt) => {
-                container.appendChild(createAttemptElement(attempt));
+                container.appendChild(createAttemptElement(attempt, options));
             });
         }
 
         if (countId) {
-            setText(countId, items.length);
+            setText(countId, options.totalCount ?? items.length);
+        }
+    };
+
+    const updateRecentAttemptsPagination = () => {
+        const totalItems = Array.isArray(recentAttempts) ? recentAttempts.length : 0;
+        const totalPages = Math.max(1, Math.ceil(totalItems / recentAttemptsPageSize));
+        const info = byId("recentAttemptsPageInfo");
+        const prevButton = byId("recentAttemptsPrev");
+        const nextButton = byId("recentAttemptsNext");
+
+        if (recentAttemptsPage > totalPages) {
+            recentAttemptsPage = totalPages;
+        }
+
+        if (recentAttemptsPage < 1) {
+            recentAttemptsPage = 1;
+        }
+
+        if (info) {
+            if (totalItems === 0) {
+                info.textContent = "Событий пока нет";
+            } else {
+                const start = ((recentAttemptsPage - 1) * recentAttemptsPageSize) + 1;
+                const end = Math.min(recentAttemptsPage * recentAttemptsPageSize, totalItems);
+                info.textContent = `Страница ${recentAttemptsPage} из ${totalPages} • показаны ${start}-${end} из ${totalItems}`;
+            }
+        }
+
+        if (prevButton) {
+            prevButton.disabled = totalItems === 0 || recentAttemptsPage <= 1;
+        }
+
+        if (nextButton) {
+            nextButton.disabled = totalItems === 0 || recentAttemptsPage >= totalPages;
+        }
+    };
+
+    const renderRecentAttempts = (resetScroll = false) => {
+        const items = Array.isArray(recentAttempts) ? recentAttempts : [];
+        const totalPages = Math.max(1, Math.ceil(items.length / recentAttemptsPageSize));
+
+        if (recentAttemptsPage > totalPages) {
+            recentAttemptsPage = totalPages;
+        }
+
+        if (recentAttemptsPage < 1) {
+            recentAttemptsPage = 1;
+        }
+
+        const startIndex = (recentAttemptsPage - 1) * recentAttemptsPageSize;
+        const pageItems = items.slice(startIndex, startIndex + recentAttemptsPageSize);
+
+        renderAttemptsList(pageItems, "recentAttemptsList", "recentAttemptsCount", {
+            compact: true,
+            totalCount: items.length
+        });
+        updateRecentAttemptsPagination();
+
+        const container = byId("recentAttemptsList");
+        if (resetScroll && container) {
+            container.scrollTo({ top: 0, behavior: "smooth" });
+        }
+    };
+
+    const bindRecentAttemptsPagination = () => {
+        const prevButton = byId("recentAttemptsPrev");
+        const nextButton = byId("recentAttemptsNext");
+
+        if (prevButton) {
+            prevButton.addEventListener("click", () => {
+                if (recentAttemptsPage <= 1) {
+                    return;
+                }
+
+                recentAttemptsPage -= 1;
+                renderRecentAttempts(true);
+            });
+        }
+
+        if (nextButton) {
+            nextButton.addEventListener("click", () => {
+                const totalPages = Math.max(1, Math.ceil(recentAttempts.length / recentAttemptsPageSize));
+                if (recentAttemptsPage >= totalPages) {
+                    return;
+                }
+
+                recentAttemptsPage += 1;
+                renderRecentAttempts(true);
+            });
         }
     };
 
@@ -650,7 +749,7 @@
             const data = await fetchJson("/api/attempts?limit=20");
             if (data.success) {
                 recentAttempts = data.data || [];
-                renderAttemptsList(recentAttempts, "recentAttemptsList", "recentAttemptsCount");
+                renderRecentAttempts();
             }
         } catch (error) {
             console.error("Ошибка загрузки событий:", error);
@@ -773,7 +872,7 @@
         }
 
         renderAttemptsList(liveAttempts, "liveAttemptsList", "liveAttemptsCount");
-        renderAttemptsList(recentAttempts, "recentAttemptsList", "recentAttemptsCount");
+        renderRecentAttempts();
 
         if (addAttemptMarker(attempt)) {
             attackMapAttempts.unshift(attempt);
@@ -794,7 +893,7 @@
             updateChartValues(message.data?.chart_data);
             updateAnalyticsSummary(message.data?.analytics_summary);
             recentAttempts = message.data?.recent_attempts || [];
-            renderAttemptsList(recentAttempts, "recentAttemptsList", "recentAttemptsCount");
+            renderRecentAttempts();
             if (recentAttempts.length > 0) {
                 renderAttackMap(recentAttempts);
             }
@@ -868,6 +967,7 @@
     };
 
     window.addEventListener("load", () => {
+        bindRecentAttemptsPagination();
         initChart();
         initAttackMap();
         loadInitialData();
