@@ -137,14 +137,39 @@
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#039;");
 
+    const safeParseJson = (value) => {
+        if (!value) return null;
+        if (typeof value === "object") return value;
+        if (typeof value !== "string") return null;
+
+        try {
+            return JSON.parse(value);
+        } catch {
+            return null;
+        }
+    };
+
+    const formatDateTime = (value) => {
+        if (!value) return "---";
+        const parsedDate = new Date(value);
+        return Number.isNaN(parsedDate.getTime()) ? String(value) : parsedDate.toLocaleString();
+    };
+
+    const formatLogSource = (source) => logSourceLabels[source] || source || "неизвестно";
+    const formatClientType = (clientType) => clientTypeLabels[clientType] || clientType || "неизвестно";
+    const formatAttackTypeLabel = (attackType) => attackTypeLabels[attackType] || attackType || "Событие безопасности";
+
+    const getSeverityKey = (value) => {
+        const normalized = String(value || "unknown").toLowerCase();
+        return ["critical", "high", "medium", "low"].includes(normalized) ? normalized : "unknown";
+    };
+
+    const formatThreatLabel = (value) => severityLabels[getSeverityKey(value)] || value || "Неизвестно";
+
     const isSuccessful = (attempt) => (
         attempt?.success === true
         || attempt?.success === 1
         || attempt?.success === "1"
-    );
-
-    const formatAttackTypeLabel = (attackType) => (
-        attackTypeLabels[attackType] || attackType || "Событие безопасности"
     );
 
     const hasExactCoordinates = (attempt) => {
@@ -179,15 +204,6 @@
         const localizedCountry = countryLabels[attempt?.country] || attempt?.country;
         const parts = [attempt?.city, localizedCountry].filter(Boolean);
         return parts.length > 0 ? parts.join(", ") : "Неизвестно";
-    };
-
-    const formatLogSource = (source) => logSourceLabels[source] || source || "неизвестно";
-    const formatClientType = (clientType) => clientTypeLabels[clientType] || clientType || "неизвестно";
-
-    const formatDateTime = (value) => {
-        if (!value) return "---";
-        const parsedDate = new Date(value);
-        return Number.isNaN(parsedDate.getTime()) ? String(value) : parsedDate.toLocaleString();
     };
 
     const setMapEmptyState = (
@@ -253,41 +269,115 @@
         setText("last10MinAttempts", stats.last_10_min ?? 0);
     };
 
+    const buildAttemptField = (label, value, { mono = false } = {}) => {
+        if (value === null || value === undefined || value === "") {
+            return "";
+        }
+
+        return `
+            <div class="attempt-field">
+                <span class="field-label">${escapeHtml(label)}</span>
+                <span class="field-value${mono ? " mono" : ""}">${escapeHtml(value)}</span>
+            </div>
+        `;
+    };
+
+    const buildRawBlock = (label, value) => {
+        if (!value) {
+            return "";
+        }
+
+        return `
+            <div class="attempt-raw-block">
+                <span class="attempt-raw-label">${escapeHtml(label)}</span>
+                <pre class="attempt-raw-content">${escapeHtml(value)}</pre>
+            </div>
+        `;
+    };
+
     const createAttemptElement = (attempt) => {
         const attemptElement = document.createElement("div");
-        attemptElement.className = `attempt-item ${isSuccessful(attempt) ? "success" : "failed"}`;
-
+        const successful = isSuccessful(attempt);
+        const severityKey = getSeverityKey(attempt.threat_level);
+        const severityLabel = formatThreatLabel(attempt.threat_level);
+        const attackTypeLabel = formatAttackTypeLabel(attempt.attack_type);
         const timestampValue = attempt.attempt_time || attempt.timestamp || attempt.created_at || new Date().toISOString();
-        const eventTime = new Date(timestampValue);
+        const metadataObject = safeParseJson(attempt.metadata);
+        const metadataText = metadataObject ? JSON.stringify(metadataObject, null, 2) : null;
         const locationText = formatLocation(attempt);
-        const attackTypeText = attempt.attack_type ? ` · ${formatAttackTypeLabel(attempt.attack_type)}` : "";
-        const threatText = attempt.threat_level ? ` · ${severityLabels[attempt.threat_level] || attempt.threat_level}` : "";
-        const sourceText = [
+        const sourceSummary = [
             formatLogSource(attempt.log_source),
             attempt.source_host,
             attempt.service_name,
             attempt.event_id ? `событие ${attempt.event_id}` : null
         ].filter(Boolean).join(" · ");
 
+        const overviewGrid = [
+            buildAttemptField("Пользователь", attempt.username || "неизвестно"),
+            buildAttemptField("IP-адрес", attempt.ip_address || "---", { mono: true }),
+            buildAttemptField("Локация", locationText),
+            buildAttemptField("Клиент", formatClientType(attempt.client_type)),
+            buildAttemptField("Источник", sourceSummary || formatLogSource(attempt.log_source)),
+            buildAttemptField("Категория", attempt.event_category || "authentication"),
+        ].filter(Boolean).join("");
+
+        const detailGrid = [
+            buildAttemptField("Узел-источник", attempt.source_host),
+            buildAttemptField("Сервис", attempt.service_name),
+            buildAttemptField("ID события", attempt.event_id, { mono: true }),
+            buildAttemptField("User-Agent", attempt.user_agent),
+        ].filter(Boolean).join("");
+
+        const rawBlocks = [
+            buildRawBlock("Исходная строка журнала", attempt.raw_message),
+            buildRawBlock("Metadata JSON", metadataText),
+        ].filter(Boolean).join("");
+
+        const detailsSection = detailGrid || rawBlocks
+            ? `
+                <details class="attempt-details">
+                    <summary>Подробности события</summary>
+                    <div class="attempt-details-body">
+                        ${detailGrid ? `<div class="attempt-grid">${detailGrid}</div>` : ""}
+                        ${rawBlocks}
+                    </div>
+                </details>
+            `
+            : "";
+
+        const statusLabel = successful ? "Успешное событие" : "Инцидент безопасности";
+        const statusSubtitle = [
+            formatClientType(attempt.client_type),
+            formatLogSource(attempt.log_source),
+        ].filter(Boolean).join(" · ");
+
+        attemptElement.className = `attempt-item ${successful ? "success" : "failed"} severity-${severityKey}`;
         attemptElement.innerHTML = `
-            <div class="attempt-header">
-                <div class="attempt-username">${escapeHtml(attempt.username || "неизвестно")}</div>
-                <div class="attempt-time">${eventTime.toLocaleDateString()} ${eventTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div>
-            </div>
-            <div class="attempt-info">
-                <div>
-                    <span class="attempt-badge ${isSuccessful(attempt) ? "badge-success" : "badge-failed"}">
-                        ${isSuccessful(attempt) ? "Успешно" : "Инцидент"}
-                    </span>
-                    <span style="margin-left:10px;">${escapeHtml(attempt.reason || "")}</span>
+            <div class="attempt-topline">
+                <div class="attempt-top-meta">
+                    <div class="attempt-status">
+                        <span class="attempt-dot"></span>
+                        <div class="attempt-status-text">
+                            <div class="attempt-status-label">${escapeHtml(statusLabel)}</div>
+                            <div class="attempt-status-subtitle">${escapeHtml(statusSubtitle)}</div>
+                        </div>
+                    </div>
+                    <div class="attempt-badges">
+                        <span class="attempt-chip attack">${escapeHtml(attackTypeLabel)}</span>
+                        <span class="attempt-chip severity-${escapeHtml(severityKey)}">${escapeHtml(severityLabel)}</span>
+                        ${attempt.event_id ? `<span class="attempt-chip">${escapeHtml(`ID ${attempt.event_id}`)}</span>` : ""}
+                    </div>
                 </div>
-                <div>
-                    <span>${escapeHtml(formatClientType(attempt.client_type))}</span>
-                    <span style="margin-left:12px;color:#94a3b8;">IP: ${escapeHtml(attempt.ip_address || "---")}</span>
-                    <span style="margin-left:12px;color:#94a3b8;">Локация: ${escapeHtml(locationText)}${escapeHtml(attackTypeText)}${escapeHtml(threatText)}</span>
-                </div>
-                ${sourceText ? `<div style="color:#7dd3fc;">Источник: ${escapeHtml(sourceText)}</div>` : ""}
+                <div class="attempt-time">${escapeHtml(formatDateTime(timestampValue))}</div>
             </div>
+            <div class="attempt-grid">
+                ${overviewGrid}
+            </div>
+            <div class="attempt-reason">
+                <span class="attempt-reason-label">Причина / описание</span>
+                ${escapeHtml(attempt.reason || "Причина не указана")}
+            </div>
+            ${detailsSection}
         `;
 
         return attemptElement;
@@ -299,7 +389,6 @@
 
         container.innerHTML = "";
         const items = Array.isArray(attempts) ? attempts : [];
-
         if (items.length === 0) {
             container.innerHTML = '<div class="empty-state">Нет данных</div>';
         } else {
@@ -324,15 +413,33 @@
             container.innerHTML = '<div class="empty-state">Активных блокировок нет</div>';
         } else {
             items.forEach((item) => {
+                const blockedUntilText = item.blocked_until ? formatDateTime(item.blocked_until) : "бессрочно";
+                const blockTypeText = item.is_permanent ? "Постоянная блокировка" : "Временная блокировка";
                 const element = document.createElement("div");
-                element.className = "attempt-item failed";
+                element.className = "attempt-item failed severity-high";
                 element.innerHTML = `
-                    <div class="attempt-header">
-                        <div class="attempt-username">${escapeHtml(item.ip_address || "---")}</div>
-                        <div class="attempt-time">${item.blocked_until ? new Date(item.blocked_until).toLocaleString() : ""}</div>
+                    <div class="attempt-topline">
+                        <div class="attempt-top-meta">
+                            <div class="attempt-status">
+                                <span class="attempt-dot"></span>
+                                <div class="attempt-status-text">
+                                    <div class="attempt-status-label">${escapeHtml(blockTypeText)}</div>
+                                    <div class="attempt-status-subtitle">система автоматической защиты</div>
+                                </div>
+                            </div>
+                            <div class="attempt-badges">
+                                <span class="attempt-chip severity-high">Блокировка</span>
+                            </div>
+                        </div>
+                        <div class="attempt-time">${escapeHtml(blockedUntilText)}</div>
                     </div>
-                    <div class="attempt-info">
-                        <div>${escapeHtml(item.reason || "")}</div>
+                    <div class="attempt-grid">
+                        ${buildAttemptField("IP-адрес", item.ip_address || "---", { mono: true })}
+                        ${buildAttemptField("Действует до", blockedUntilText)}
+                    </div>
+                    <div class="attempt-reason">
+                        <span class="attempt-reason-label">Причина блокировки</span>
+                        ${escapeHtml(item.reason || "Причина не указана")}
                     </div>
                 `;
                 container.appendChild(element);
@@ -388,7 +495,7 @@
             summary.severity_breakdown,
             (item) => `
                 <div class="analytics-main">
-                    <div class="analytics-title">${escapeHtml(severityLabels[item.key] || item.key || "Неизвестно")}</div>
+                    <div class="analytics-title">${escapeHtml(formatThreatLabel(item.key))}</div>
                     <div class="analytics-value">${escapeHtml(item.count ?? 0)}</div>
                 </div>
                 <div class="analytics-meta">Количество событий с этим уровнем критичности</div>
@@ -457,7 +564,11 @@
         const status = isSuccessful(attempt) ? "Успешное событие" : "Инцидент безопасности";
         const location = formatLocation(attempt);
         const coordinates = resolveCoordinates(attempt);
-        const sourceText = [formatLogSource(attempt.log_source), attempt.source_host, attempt.service_name].filter(Boolean).join(" · ");
+        const sourceText = [
+            formatLogSource(attempt.log_source),
+            attempt.source_host,
+            attempt.service_name
+        ].filter(Boolean).join(" · ");
 
         return `
             <strong>${escapeHtml(status)}</strong><br>
@@ -466,7 +577,7 @@
             Локация: ${escapeHtml(location)}<br>
             Точность: ${escapeHtml(coordinates?.precision || "нет координат")}<br>
             Тип атаки: ${escapeHtml(formatAttackTypeLabel(attempt.attack_type))}<br>
-            Угроза: ${escapeHtml(severityLabels[attempt.threat_level] || attempt.threat_level || "низкий")}<br>
+            Угроза: ${escapeHtml(formatThreatLabel(attempt.threat_level))}<br>
             ${sourceText ? `Источник: ${escapeHtml(sourceText)}<br>` : ""}
             Время: ${escapeHtml(formatDateTime(attempt.attempt_time || Date.now()))}
         `;
