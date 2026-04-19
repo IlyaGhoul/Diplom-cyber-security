@@ -16,15 +16,15 @@ for stream in (sys.stdout, sys.stderr):
 ATTACK_TYPE_LABELS = {
     "successful_login": "Успешный вход",
     "failed_login": "Ошибка авторизации",
-    "brute_force": "Brute force",
-    "password_spraying": "Password spraying",
+    "brute_force": "Перебор паролей",
+    "password_spraying": "Распыление паролей",
     "account_enumeration": "Перебор пользователей",
     "suspicious_success": "Подозрительный успешный вход",
 }
 
 
 class LoginDatabase:
-    """SQLite storage for security events and attack visualization."""
+    """SQLite-хранилище для событий безопасности и визуализации атак."""
 
     def __init__(self, db_path=None):
         self.db_path = db_path or os.environ.get("CYBER_VIS_DB_PATH") or "login_attempts.db"
@@ -456,7 +456,7 @@ class LoginDatabase:
                 """
                 SELECT
                     ip_address,
-                    COALESCE(country, 'Unknown') AS country,
+                    COALESCE(country, 'Неизвестно') AS country,
                     city,
                     COUNT(*) AS total_events,
                     SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END) AS failed_events,

@@ -1,4 +1,4 @@
-"""FastAPI server for real-time security event visualization."""
+"""FastAPI-сервер для визуализации событий безопасности в реальном времени."""
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ for stream in (sys.stdout, sys.stderr):
             pass
 
 
-app = FastAPI(title="Cyber Vis Security Events API", version="2.0")
+app = FastAPI(title="API мониторинга событий безопасности Cyber Vis", version="2.0")
 
 logger = logging.getLogger("cyber_vis")
 if not logger.handlers:
@@ -734,7 +734,7 @@ async def websocket_monitor(websocket: WebSocket):
 @app.get("/")
 async def root():
     return {
-        "service": "Cyber Vis Security Events API",
+        "service": "API мониторинга событий безопасности Cyber Vis",
         "version": "2.0",
         "endpoints": {
             "login": "POST /api/auth/login",

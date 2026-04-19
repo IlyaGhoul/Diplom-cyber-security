@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
     <script>
         window.CYBER_VIS_API_BASE = 'https://api.cybattack.ru';
@@ -8,7 +8,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
-    <title>Cyber Vis Security Monitoring</title>
+    <title>Мониторинг событий безопасности Cyber Vis</title>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -497,68 +497,68 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>Real-Time Security Event Monitoring</h1>
+            <h1>Мониторинг событий безопасности в реальном времени</h1>
             <p>
-                Authentication events and suspicious activity arrive from API requests and log sources, are classified on the backend,
-                stored in SQLite, and pushed to the dashboard through WebSocket updates.
+                События аутентификации и подозрительная активность поступают из API и журналов событий,
+                классифицируются на backend, сохраняются в SQLite и передаются на дашборд через WebSocket.
             </p>
         </div>
 
-        <div class="connection-status disconnected" id="wsStatus">Connecting...</div>
+        <div class="connection-status disconnected" id="wsStatus">Подключение...</div>
         <div id="errorContainer"></div>
 
         <div class="stats-grid" id="statsGrid">
             <div class="stat-card">
-                <div class="stat-icon">tot</div>
+                <div class="stat-icon">все</div>
                 <div class="stat-value" id="totalAttempts">0</div>
-                <div class="stat-label">Total Events</div>
+                <div class="stat-label">Всего событий</div>
             </div>
             <div class="stat-card">
-                <div class="stat-icon">ok</div>
+                <div class="stat-icon">усп</div>
                 <div class="stat-value" id="successfulAttempts">0</div>
-                <div class="stat-label">Successful Logins</div>
+                <div class="stat-label">Успешные входы</div>
             </div>
             <div class="stat-card">
-                <div class="stat-icon">err</div>
+                <div class="stat-icon">ошб</div>
                 <div class="stat-value" id="failedAttempts">0</div>
-                <div class="stat-label">Failed Events</div>
+                <div class="stat-label">Неудачные события</div>
             </div>
             <div class="stat-card">
-                <div class="stat-icon">sev</div>
+                <div class="stat-icon">риск</div>
                 <div class="stat-value" id="highSeverityEvents">0</div>
-                <div class="stat-label">High Severity</div>
+                <div class="stat-label">Высокая критичность</div>
             </div>
             <div class="stat-card">
-                <div class="stat-icon">usr</div>
+                <div class="stat-icon">поль</div>
                 <div class="stat-value" id="uniqueUsers">0</div>
-                <div class="stat-label">Unique Accounts</div>
+                <div class="stat-label">Уникальные учетные записи</div>
             </div>
             <div class="stat-card">
                 <div class="stat-icon">ip</div>
                 <div class="stat-value" id="uniqueIPs">0</div>
-                <div class="stat-label">Unique IPs</div>
+                <div class="stat-label">Уникальные IP</div>
             </div>
             <div class="stat-card">
-                <div class="stat-icon">log</div>
+                <div class="stat-icon">лог</div>
                 <div class="stat-value" id="logSources">0</div>
-                <div class="stat-label">Log Sources</div>
+                <div class="stat-label">Источники журналов</div>
             </div>
             <div class="stat-card">
                 <div class="stat-icon">1h</div>
                 <div class="stat-value" id="lastHourAttempts">0</div>
-                <div class="stat-label">Events Last Hour</div>
+                <div class="stat-label">Событий за час</div>
             </div>
             <div class="stat-card">
                 <div class="stat-icon">10m</div>
                 <div class="stat-value" id="last10MinAttempts">0</div>
-                <div class="stat-label">Events Last 10 Min</div>
+                <div class="stat-label">Событий за 10 минут</div>
             </div>
         </div>
 
         <div class="chart-section">
             <div class="section-header">
-                <h2>Attack Classification Mix</h2>
-                <p>The chart shows how authentication attempts and detected attack patterns are distributed in the current dataset.</p>
+                <h2>Структура событий и атак</h2>
+                <p>Диаграмма показывает распределение попыток аутентификации и выявленных шаблонов атак в текущем наборе данных.</p>
             </div>
 
             <div class="chart-container">
@@ -567,15 +567,15 @@
 
             <div class="chart-info">
                 <div class="chart-info-item">
-                    <div class="chart-info-label">Successful</div>
+                    <div class="chart-info-label">Успешные</div>
                     <div class="chart-info-value success-value" id="chartSuccessful">0</div>
                 </div>
                 <div class="chart-info-item">
-                    <div class="chart-info-label">Failed</div>
+                    <div class="chart-info-label">Неудачные</div>
                     <div class="chart-info-value failed-value" id="chartFailed">0</div>
                 </div>
                 <div class="chart-info-item">
-                    <div class="chart-info-label">Total</div>
+                    <div class="chart-info-label">Всего</div>
                     <div class="chart-info-value total-value" id="chartTotal">0</div>
                 </div>
             </div>
@@ -584,93 +584,93 @@
         <div class="analytics-grid">
             <div class="panel">
                 <div class="panel-header">
-                    <div class="panel-title">Log Sources</div>
+                    <div class="panel-title">Источники журналов</div>
                     <div class="panel-count" id="analyticsLogSourceCount">0</div>
                 </div>
                 <div class="attempts-list" id="analyticsLogSources">
-                    <div class="empty-state">Loading analytics...</div>
+                    <div class="empty-state">Загрузка аналитики...</div>
                 </div>
             </div>
 
             <div class="panel">
                 <div class="panel-header">
-                    <div class="panel-title">Severity Summary</div>
+                    <div class="panel-title">Сводка по критичности</div>
                     <div class="panel-count" id="analyticsSeverityCount">0</div>
                 </div>
                 <div class="attempts-list" id="analyticsSeverity">
-                    <div class="empty-state">Loading analytics...</div>
+                    <div class="empty-state">Загрузка аналитики...</div>
                 </div>
             </div>
 
             <div class="panel">
                 <div class="panel-header">
-                    <div class="panel-title">Top Attacker IPs</div>
+                    <div class="panel-title">Самые активные IP-источники</div>
                     <div class="panel-count" id="analyticsIpsCount">0</div>
                 </div>
                 <div class="attempts-list" id="analyticsTopIps">
-                    <div class="empty-state">Loading analytics...</div>
+                    <div class="empty-state">Загрузка аналитики...</div>
                 </div>
             </div>
 
             <div class="panel">
                 <div class="panel-header">
-                    <div class="panel-title">Targeted Accounts</div>
+                    <div class="panel-title">Целевые учетные записи</div>
                     <div class="panel-count" id="analyticsUsersCount">0</div>
                 </div>
                 <div class="attempts-list" id="analyticsTopUsers">
-                    <div class="empty-state">Loading analytics...</div>
+                    <div class="empty-state">Загрузка аналитики...</div>
                 </div>
             </div>
         </div>
 
         <div class="map-section">
             <div class="section-header">
-                <h2>Attack Source Geography</h2>
-                <p>Markers use exact IP geolocation when available and fall back to a country center when only country data is known.</p>
+                <h2>География источников атак</h2>
+                <p>Маркеры используют точную IP-геолокацию, а при ее отсутствии переходят к центру страны.</p>
             </div>
             <div id="attackMap"></div>
             <div class="map-legend">
-                <span><span class="legend-dot legend-success"></span>successful event</span>
-                <span><span class="legend-dot legend-failed"></span>failed event or attack activity</span>
+                <span><span class="legend-dot legend-success"></span>успешное событие</span>
+                <span><span class="legend-dot legend-failed"></span>неудачное событие или атакующая активность</span>
             </div>
             <div class="map-empty-state" id="mapEmptyState">
-                Coordinates will appear after events with public IP addresses are received.
+                Координаты появятся после поступления событий с публичных IP-адресов.
             </div>
         </div>
 
         <div class="attempts-section">
             <div class="panel">
                 <div class="panel-header">
-                    <div class="panel-title">Recent Events</div>
+                    <div class="panel-title">Последние события</div>
                     <div class="panel-count" id="recentAttemptsCount">0</div>
                 </div>
                 <div class="attempts-list" id="recentAttemptsList">
-                    <div class="empty-state">Loading events...</div>
+                    <div class="empty-state">Загрузка событий...</div>
                 </div>
             </div>
 
             <div class="panel">
                 <div class="panel-header">
-                    <div class="panel-title">Live Stream</div>
+                    <div class="panel-title">Поток в реальном времени</div>
                     <div class="panel-count" id="liveAttemptsCount">0</div>
                 </div>
                 <div class="attempts-list" id="liveAttemptsList">
-                    <div class="empty-state">Waiting for new events...</div>
+                    <div class="empty-state">Ожидание новых событий...</div>
                 </div>
             </div>
 
             <div class="panel">
                 <div class="panel-header">
-                    <div class="panel-title">Blocked IPs</div>
+                    <div class="panel-title">Заблокированные IP</div>
                     <div class="panel-count" id="blockedIpsCount">0</div>
                 </div>
                 <div class="attempts-list" id="blockedIpsList">
-                    <div class="empty-state">No active blocks</div>
+                    <div class="empty-state">Активных блокировок нет</div>
                 </div>
             </div>
         </div>
 
-        <div class="last-update" id="lastUpdate">Last update: --</div>
+        <div class="last-update" id="lastUpdate">Последнее обновление: --</div>
     </div>
 
     <script src="app.js"></script>

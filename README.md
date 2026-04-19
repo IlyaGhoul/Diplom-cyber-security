@@ -1,32 +1,32 @@
 # CyberVis
 
-Diploma project for monitoring login attempts in real time.
+Дипломный проект для визуализации кибератак и событий аутентификации в реальном времени.
 
-## Recommended Deployment
+## Рекомендуемая схема развертывания
 
-- Frontend on GitHub Pages
-- FastAPI + SQLite on a Windows server
-- Caddy on the same server for HTTPS and WSS termination
+- фронтенд на GitHub Pages
+- FastAPI + SQLite на удаленном Windows-сервере
+- Caddy на том же сервере для HTTPS и WSS
 
-For direct launch in a local network or behind a router without a domain, this repository also includes an HTTP-only profile with automatic LAN IP detection.
+Для локального запуска в домашней или офисной сети в репозитории также есть HTTP-профиль с автоматическим определением LAN IP.
 
-## Architecture
+## Архитектура
 
-- GitHub Pages serves the dashboard over `https://`
-- The backend must therefore be available over `https://` as well
-- `Caddy` terminates TLS for `api.<your-domain>` and proxies to FastAPI in Docker
-- SQLite is stored in Docker volume `sqlite_data`
-- Security event lines can be ingested from log files through `POST /api/events/ingest`
-- Log events are classified into attack types such as `failed_login`, `brute_force`, `password_spraying`, and `account_enumeration`
-- The dashboard now includes an analytics summary for log sources, threat severity, top attacker IPs, and targeted accounts
+- GitHub Pages отдает дашборд по `https://`
+- backend тоже должен быть доступен по `https://`
+- `Caddy` завершает TLS для `api.<ваш-домен>` и проксирует запросы в FastAPI внутри Docker
+- SQLite хранится в Docker volume `sqlite_data`
+- строки журналов безопасности можно отправлять через `POST /api/events/ingest`
+- события журналов классифицируются по типам атак: `failed_login`, `brute_force`, `password_spraying`, `account_enumeration`
+- дашборд показывает аналитику по источникам журналов, критичности, самым активным IP и целевым учетным записям
 
-Browser-facing endpoints:
+Внешние адреса:
 
-- frontend: `https://<github-pages-site>`
-- API: `https://api.<your-domain>/`
-- WebSocket: `wss://api.<your-domain>/ws/monitor`
+- фронтенд: `https://<github-pages-site>`
+- API: `https://api.<ваш-домен>/`
+- WebSocket: `wss://api.<ваш-домен>/ws/monitor`
 
-Backend analytics endpoints:
+Аналитические endpoint'ы backend:
 
 - `GET /api/stats`
 - `GET /api/chart_data`
@@ -34,53 +34,53 @@ Backend analytics endpoints:
 - `GET /api/analytics/summary`
 - `POST /api/events/ingest`
 
-A static or public IP alone is not enough for GitHub Pages. The browser needs the API on an HTTPS domain such as `https://api.cybattack.ru/`, not on a raw `http://` IP address.
+Одного статического IP для GitHub Pages недостаточно. Браузеру нужен HTTPS-домен вида `https://api.cybattack.ru/`, а не сырой `http://<ip>`.
 
-## Direct Local Network Launch
+## Прямой запуск в локальной сети
 
-If your machine has a local address such as `192.168.x.x` and the public IP may change, use the included launcher. It detects the current LAN IP automatically and starts the HTTP stack:
+Если у компьютера локальный адрес вида `192.168.x.x`, а внешний IP может меняться, используйте готовый launcher:
 
 ```powershell
 C:\Users\user\Desktop\CyberVis Start Server.cmd
 ```
 
-It will:
+Что он делает:
 
-- start Docker Desktop if needed
-- detect the current LAN IP
-- update `.env` with `CYBER_VIS_API_BASE=http://<current-lan-ip>/`
-- start `docker compose -f compose.yaml -f compose.ip.yaml up -d --build`
-- open `http://localhost/docs`
+- запускает Docker Desktop при необходимости
+- определяет текущий LAN IP
+- обновляет `.env` значением `CYBER_VIS_API_BASE=http://<текущий-lan-ip>/`
+- запускает `docker compose -f compose.yaml -f compose.ip.yaml up -d --build`
+- открывает `http://localhost/docs`
 
-After launch, the service is available:
+После запуска сервис доступен:
 
-- locally on `http://localhost/docs`
-- from other devices in the same network on `http://<current-lan-ip>/docs`
-- from the internet only if your router forwards port `80` to this machine
+- локально на `http://localhost/docs`
+- с других устройств в той же сети на `http://<текущий-lan-ip>/docs`
+- из интернета только если роутер пробрасывает порт `80` на этот компьютер
 
-Desktop launcher:
+Файл запуска на рабочем столе:
 
 - `C:\Users\user\Desktop\CyberVis Start Server.cmd`
 
-## What You Need Before Launch
+## Что нужно перед запуском
 
-1. A domain or subdomain for the API, for example `api.cybattack.ru`
-2. DNS `A` record:
+1. Домен или поддомен для API, например `api.cybattack.ru`
+2. DNS `A` запись:
    `api.cybattack.ru -> 78.29.55.68`
-3. Open inbound ports on the Windows server:
+3. Открытые входящие порты на Windows-сервере:
    - `80/tcp`
    - `443/tcp`
-4. Docker Desktop or Docker Engine running on the server
+4. Запущенный Docker Desktop или Docker Engine
 
-## Environment
+## Переменные окружения
 
-Create `.env` in the project root by copying `.env.example`:
+Создайте `.env` в корне проекта, скопировав `.env.example`:
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-For the `api.cybattack.ru` deployment, set:
+Для развертывания с `api.cybattack.ru` укажите:
 
 ```dotenv
 CYBER_VIS_DB_PATH=/data/login_attempts.db
@@ -89,90 +89,90 @@ CYBER_VIS_DOMAIN=api.cybattack.ru
 CYBER_VIS_API_BASE=https://api.cybattack.ru/
 ```
 
-If you use another domain, replace both `CYBER_VIS_DOMAIN` and `CYBER_VIS_API_BASE`.
+Если используется другой домен, замените `CYBER_VIS_DOMAIN` и `CYBER_VIS_API_BASE`.
 
-## Windows Server Launch Checklist
+## Чек-лист запуска на Windows-сервере
 
-1. Create the DNS record:
+1. Создать DNS-запись:
    `api.cybattack.ru -> 78.29.55.68`
-2. Open Windows Firewall inbound rules for `80/tcp` and `443/tcp`:
+2. Открыть правила Windows Firewall для `80/tcp` и `443/tcp`:
 
 ```powershell
 New-NetFirewallRule -DisplayName "CyberVis HTTP" -Direction Inbound -Protocol TCP -LocalPort 80 -Action Allow
 New-NetFirewallRule -DisplayName "CyberVis HTTPS" -Direction Inbound -Protocol TCP -LocalPort 443 -Action Allow
 ```
 
-3. Start the stack from the project root:
+3. Запустить стек из корня проекта:
 
 ```powershell
 docker compose -f compose.yaml -f compose.caddy.yaml up -d --build
 ```
 
-4. Check container status:
+4. Проверить статус контейнеров:
 
 ```powershell
 docker compose -f compose.yaml -f compose.caddy.yaml ps
 ```
 
-5. Check logs:
+5. Проверить логи:
 
 ```powershell
 docker compose -f compose.yaml -f compose.caddy.yaml logs --tail=100 caddy
 docker compose -f compose.yaml -f compose.caddy.yaml logs --tail=100 api
 ```
 
-6. Verify in the browser:
+6. Проверить в браузере:
    `https://api.cybattack.ru/docs`
 
-If that page opens, HTTPS and reverse proxying are working.
+Если страница открывается, HTTPS и reverse proxy работают.
 
-## GitHub Pages Frontend
+## Фронтенд на GitHub Pages
 
-The GitHub Pages site must point to the HTTPS API domain, not to the raw IP.
+GitHub Pages должен ссылаться на HTTPS-домен API, а не на сырой IP.
 
-Update the frontend files:
+Обновить адреса API во фронтенде:
 
 ```powershell
 python update_api_urls.py https://api.cybattack.ru/ "D:\path\to\cybattack.ru.github.io"
 ```
 
-Then commit and push the updated frontend repository.
+После этого закоммитить и запушить изменения во фронтенд-репозиторий.
 
-## Desktop Client
+## Desktop-клиент
 
-On Windows:
+На Windows:
 
 ```powershell
 $env:CYBER_VIS_API_BASE="https://api.cybattack.ru/"
 python .\cyber-vis\desktop_app.py
 ```
 
-On Linux or macOS:
+На Linux или macOS:
 
 ```bash
 export CYBER_VIS_API_BASE="https://api.cybattack.ru/"
 python3 ./cyber-vis/desktop_app.py
 ```
 
-## Event Log Ingestion
+## Загрузка событий из журналов
 
-To demonstrate the diploma workflow "event logs -> analysis -> visualization -> SQLite", the project now includes a simple log watcher:
+Чтобы продемонстрировать цепочку дипломной темы "журналы событий -> анализ -> визуализация -> SQLite", в проект добавлен watcher журналов:
 
 ```powershell
 docker compose -f compose.yaml exec -T api python /app/cyber-vis/log_watcher.py --file /app/cyber-vis/demo_security.log --api-base http://127.0.0.1:8000 --log-source demo_security --once
 ```
 
-What this does:
+Что делает этот сценарий:
 
-- reads new lines from a log file
-- sends each line to `POST /api/events/ingest`
-- parses Linux auth log lines and Windows Security-style lines
-- enriches events with geolocation and attack classification
-- stores them in SQLite and pushes updates through WebSocket
+- читает новые строки из файла журнала
+- отправляет каждую строку в `POST /api/events/ingest`
+- разбирает Linux auth/SSH и Windows Security-подобные записи
+- дополняет события геолокацией и типом атаки
+- сохраняет их в SQLite и отправляет обновления по WebSocket
 
-## Notes
+## Примечания
 
-- `compose.caddy.yaml` and `Caddyfile` already implement the TLS proxy path for this deployment model.
-- For home or office networks, the server usually runs on a LAN IP like `192.168.x.x`; the router handles internet access.
-- The temporary `site/` directory is not part of the GitHub Pages deployment flow.
-- External browser clients should use the HTTPS domain, not `http://<server-ip>:8000`.
+- `compose.caddy.yaml` и `Caddyfile` уже содержат конфигурацию TLS-прокси для этой схемы
+- в домашних и офисных сетях сервер обычно работает на локальном адресе вида `192.168.x.x`, а выход в интернет делает роутер
+- временная директория `site/` не участвует в схеме GitHub Pages
+- внешние браузерные клиенты должны использовать HTTPS-домен, а не `http://<server-ip>:8000`
