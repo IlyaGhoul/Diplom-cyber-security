@@ -8,7 +8,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
-    <title>Детали метрики — Cyber Vis</title>
+    <title>Аналитический раздел — Cyber Vis</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -16,25 +16,25 @@
         <section class="detail-hero surface">
             <div class="detail-topbar">
                 <button class="metric-back" id="backButton" type="button">Назад</button>
-                <a class="ghost-button" href="index.html">К сводке</a>
-                <a class="ghost-button" href="monitor.html">Полный монитор</a>
+                <a class="ghost-button" href="index.html">На главную</a>
+                <a class="ghost-button" href="monitor.html">Оперативная панель</a>
                 <button class="ghost-button" id="detailRefresh" type="button">Обновить</button>
                 <div class="status-pill" id="detailStatus">Загрузка...</div>
             </div>
 
             <div class="metric-hero-grid">
                 <div>
-                    <div class="eyebrow" id="metricEyebrow">Метрика</div>
+                    <div class="eyebrow" id="metricEyebrow">Аналитический раздел</div>
                     <h1 id="metricTitle">Загрузка данных...</h1>
                     <p id="metricDescription">
-                        Подготавливаю сфокусированный экран по выбранному показателю.
+                        Загружаю данные выбранного аналитического раздела.
                     </p>
                 </div>
 
                 <div class="metric-highlight">
                     <div class="metric-value" id="metricValue">--</div>
                     <div class="metric-caption" id="metricCaption">
-                        Текущее значение выбранной метрики.
+                        Актуальное значение выбранного показателя.
                     </div>
                 </div>
             </div>
@@ -47,22 +47,22 @@
             </div>
 
             <div class="note-card" id="metricNote">
-                После загрузки здесь появится краткое пояснение, как использовать эту страницу.
+                После загрузки здесь появится пояснение по текущему аналитическому разделу.
             </div>
         </section>
 
         <main class="detail-layout">
             <section class="panel surface">
-                <h2 id="primaryTitle">Основной блок</h2>
-                <p id="primaryDescription">Подготавливаю фокусированный список данных.</p>
+                <h2 id="primaryTitle">Основные данные</h2>
+                <p id="primaryDescription">Загружаю основной набор данных по выбранному разделу.</p>
                 <div class="detail-list" id="primaryList">
                     <div class="empty-state">Загрузка...</div>
                 </div>
             </section>
 
             <section class="panel surface">
-                <h2 id="secondaryTitle">Связанные данные</h2>
-                <p id="secondaryDescription">Подготавливаю дополнительный контекст по этой метрике.</p>
+                <h2 id="secondaryTitle">Дополнительная аналитика</h2>
+                <p id="secondaryDescription">Загружаю дополнительный аналитический контекст.</p>
                 <div class="detail-list" id="secondaryList">
                     <div class="empty-state">Загрузка...</div>
                 </div>
@@ -70,7 +70,7 @@
         </main>
 
         <div class="footer-note">
-            Последнее обновление страницы: <span id="detailLastUpdate">--</span>
+            Последнее обновление данных: <span id="detailLastUpdate">--</span>
         </div>
     </div>
 

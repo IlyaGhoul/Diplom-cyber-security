@@ -50,7 +50,7 @@
             return "Данные приходят из нескольких источников. Для спокойной проверки открой карточку «Источники журналов».";
         }
 
-        return "Главная страница показывает только сжатую сводку. Каждая карточка открывает отдельную страницу без лишней перегрузки.";
+        return "Главный экран показывает основные показатели системы. Для подробного просмотра открой нужный аналитический раздел.";
     };
 
     const updateStats = (stats) => {
@@ -81,19 +81,19 @@
             const payload = await fetchJson("/api/stats");
             if (payload.success) {
                 updateStats(payload.data || {});
-                setStatus("online", "API доступен");
+                setStatus("online", "Сервер данных доступен");
             } else {
-                setStatus("offline", "API вернул ошибку");
+                setStatus("offline", "Сервер данных вернул ошибку");
             }
         } catch (error) {
             console.error("Ошибка загрузки сводки:", error);
-            setStatus("offline", "API недоступен");
-            setText("summaryHint", "Не удалось обновить сводку. Можно перейти в полный монитор и проверить, отвечает ли backend.");
+            setStatus("offline", "Сервер данных недоступен");
+            setText("summaryHint", "Не удалось обновить данные. При необходимости открой оперативную панель и проверь состояние backend.");
         }
     };
 
     window.addEventListener("load", () => {
-        setStatus("", "Проверяю API...");
+        setStatus("", "Проверяю соединение...");
         loadSummary();
         const refreshButton = byId("refreshButton");
         if (refreshButton) {

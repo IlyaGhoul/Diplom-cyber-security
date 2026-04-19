@@ -8,32 +8,33 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
-    <title>Cyber Vis — Краткая сводка</title>
+    <title>Cyber Vis — Система визуализации кибератак</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
     <div class="page-shell summary-layout">
         <section class="hero">
             <article class="hero-copy surface">
-                <div class="eyebrow">Cyber Vis / Краткая сводка</div>
-                <h1>Главная страница без перегруза</h1>
+                <div class="eyebrow">Cyber Vis / Аналитическая панель</div>
+                <h1>Система визуализации кибератак в реальном времени</h1>
                 <p>
-                    Теперь стартовый экран показывает только ключевые показатели. Нажми на нужную карточку,
-                    и откроется отдельная страница с деталями именно по этой метрике, без длинной общей ленты.
+                    Веб-интерфейс показывает состояние событий безопасности, результаты анализа журналов,
+                    активные инциденты и ключевые показатели системы мониторинга. Каждый раздел открывается
+                    на отдельной странице и дает сфокусированный аналитический срез по выбранному направлению.
                 </p>
 
                 <div class="hero-actions">
-                    <a class="button primary" href="monitor.html">Открыть полный монитор</a>
-                    <button class="ghost-button" id="refreshButton" type="button">Обновить сводку</button>
+                    <a class="button primary" href="monitor.html">Открыть оперативную панель</a>
+                    <button class="ghost-button" id="refreshButton" type="button">Обновить данные</button>
                     <div class="status-pill" id="apiStatus">Проверяю API...</div>
                 </div>
             </article>
 
             <aside class="hero-side surface">
                 <div>
-                    <div class="eyebrow">Живой статус</div>
+                    <div class="eyebrow">Текущее состояние</div>
                     <p class="section-copy" id="summaryHint">
-                        Подготавливаю краткую рекомендацию по текущему состоянию системы.
+                        Формирую аналитический вывод по текущему состоянию системы.
                     </p>
                 </div>
 
@@ -61,12 +62,12 @@
         <section>
             <div class="section-head">
                 <div>
-                    <div class="eyebrow">Метрики</div>
-                    <h2>Открой только тот показатель, который нужен сейчас</h2>
+                    <div class="eyebrow">Основные разделы</div>
+                    <h2>Ключевые разделы системы мониторинга</h2>
                 </div>
                 <p>
-                    Каждая плитка ведет на отдельную страницу: там только профильная информация,
-                    кнопка назад и быстрый переход в полный монитор, если понадобится весь экран сразу.
+                    Каждая плитка открывает отдельный аналитический раздел с профильной информацией
+                    по событиям, инцидентам, учетным записям, IP-источникам и журналам.
                 </p>
             </div>
         </section>
@@ -79,7 +80,7 @@
                 <p class="stat-description">Свежие записи и структура типов атак без лишних блоков на одном экране.</p>
                 <div class="stat-foot">
                     <span class="mini-badge">Поток</span>
-                    <span class="stat-action">Открыть разбор</span>
+                    <span class="stat-action">Открыть раздел</span>
                 </div>
             </a>
 
@@ -90,7 +91,7 @@
                 <p class="stat-description">Фокус только на легитимных событиях аутентификации и связанных аккаунтах.</p>
                 <div class="stat-foot">
                     <span class="mini-badge">Доступ</span>
-                    <span class="stat-action">Открыть разбор</span>
+                    <span class="stat-action">Открыть раздел</span>
                 </div>
             </a>
 
@@ -101,7 +102,7 @@
                 <p class="stat-description">Ошибки авторизации, подозрительные записи и самые активные IP в одном месте.</p>
                 <div class="stat-foot">
                     <span class="mini-badge">Инциденты</span>
-                    <span class="stat-action">Открыть разбор</span>
+                    <span class="stat-action">Открыть раздел</span>
                 </div>
             </a>
 
@@ -112,7 +113,7 @@
                 <p class="stat-description">Отдельный экран для событий high и critical, без спокойных и фоновых записей.</p>
                 <div class="stat-foot">
                     <span class="mini-badge">Приоритет</span>
-                    <span class="stat-action">Открыть разбор</span>
+                    <span class="stat-action">Открыть раздел</span>
                 </div>
             </a>
 
@@ -123,7 +124,7 @@
                 <p class="stat-description">Разбор по пользователям, чтобы смотреть картину по субъектам доступа, а не по шуму.</p>
                 <div class="stat-foot">
                     <span class="mini-badge">Аккаунты</span>
-                    <span class="stat-action">Открыть разбор</span>
+                    <span class="stat-action">Открыть раздел</span>
                 </div>
             </a>
 
@@ -134,7 +135,7 @@
                 <p class="stat-description">Адреса-источники, подозрительные IP и реальные события, где они встречаются.</p>
                 <div class="stat-foot">
                     <span class="mini-badge">Источники</span>
-                    <span class="stat-action">Открыть разбор</span>
+                    <span class="stat-action">Открыть раздел</span>
                 </div>
             </a>
 
@@ -153,10 +154,10 @@
                 <span class="stat-icon">1h</span>
                 <span class="stat-value" id="cardLastHour">0</span>
                 <span class="stat-label">Событий за час</span>
-                <p class="stat-description">Короткое окно для оперативного контроля, когда не нужен полный мониторинг дня.</p>
+                <p class="stat-description">Отдельный временной интервал для оперативного контроля текущей активности системы.</p>
                 <div class="stat-foot">
                     <span class="mini-badge">Оперативно</span>
-                    <span class="stat-action">Открыть разбор</span>
+                    <span class="stat-action">Открыть раздел</span>
                 </div>
             </a>
 
@@ -164,10 +165,10 @@
                 <span class="stat-icon">10m</span>
                 <span class="stat-value" id="cardLastTenMinutes">0</span>
                 <span class="stat-label">Событий за 10 минут</span>
-                <p class="stat-description">Самый короткий временной срез: удобно смотреть текущую волну активности без длинной прокрутки.</p>
+                <p class="stat-description">Оперативный временной срез для наблюдения за самой свежей волной активности.</p>
                 <div class="stat-foot">
                     <span class="mini-badge">Realtime</span>
-                    <span class="stat-action">Открыть разбор</span>
+                    <span class="stat-action">Открыть раздел</span>
                 </div>
             </a>
         </section>
@@ -175,11 +176,11 @@
         <section>
             <div class="section-head">
                 <div>
-                    <div class="eyebrow">Быстрые маршруты</div>
-                    <h2>Переходы по сценарию работы</h2>
+                    <div class="eyebrow">Сценарии работы</div>
+                    <h2>Быстрый доступ к основным режимам</h2>
                 </div>
                 <p>
-                    Если нужна не одна метрика, а сразу рабочий режим, используйте эти короткие маршруты.
+                    Разделы ниже помогают быстро перейти к наиболее востребованным режимам анализа.
                 </p>
             </div>
 
@@ -200,14 +201,14 @@
                 </a>
 
                 <a class="route-card" href="monitor.html">
-                    <h3>Полный монитор</h3>
-                    <p>Вернуться к режиму со всеми панелями сразу: карта, поток, блокировки и общая оперативная витрина.</p>
+                    <h3>Оперативная панель</h3>
+                    <p>Перейти к интерактивной панели со всеми основными компонентами: картой, потоком событий и блокировками.</p>
                 </a>
             </div>
         </section>
 
         <div class="footer-note">
-            Последнее обновление сводки: <span id="lastUpdate">--</span>
+            Последнее обновление данных: <span id="lastUpdate">--</span>
         </div>
     </div>
 
