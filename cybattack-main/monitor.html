@@ -25,7 +25,7 @@
             --success: #22c55e;
             --danger: #ef4444;
             --warning: #f59e0b;
-            --shadow: 0 24px 50px rgba(15, 23, 42, 0.3);
+            --shadow: 0 18px 38px rgba(15, 23, 42, 0.24);
         }
 
         * {
@@ -55,8 +55,8 @@
         .chart-section,
         .map-section {
             background:
-                linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(9, 16, 28, 0.78)),
-                radial-gradient(circle at top right, rgba(56, 189, 248, 0.1), transparent 34%);
+                linear-gradient(180deg, rgba(15, 23, 42, 0.9), rgba(9, 16, 28, 0.76)),
+                radial-gradient(circle at top right, rgba(56, 189, 248, 0.06), transparent 34%);
             border: 1px solid var(--panel-border);
             box-shadow: var(--shadow);
             backdrop-filter: blur(10px);
@@ -94,13 +94,13 @@
         .header-actions {
             display: flex;
             flex-wrap: wrap;
-            gap: 12px;
-            margin-top: 18px;
+            gap: 10px;
+            margin-top: 16px;
         }
 
         .header-actions a,
         .header-actions button {
-            flex: 1 1 220px;
+            flex: 0 0 auto;
         }
 
         .monitor-context {
@@ -148,7 +148,7 @@
         .monitor-context-item {
             padding: 14px 16px;
             border-radius: 16px;
-            background: rgba(15, 23, 42, 0.58);
+            background: rgba(15, 23, 42, 0.5);
             border: 1px solid rgba(148, 163, 184, 0.12);
         }
 
@@ -166,6 +166,10 @@
             color: #dbeafe;
             line-height: 1.55;
             font-size: 0.93rem;
+        }
+
+        .monitor-context-secondary {
+            margin-top: 18px;
         }
 
         .connection-status {
@@ -215,12 +219,11 @@
             border: 1px solid rgba(148, 163, 184, 0.14);
             border-radius: 18px;
             padding: 20px;
-            transition: transform 0.25s ease, border-color 0.25s ease;
+            transition: border-color 0.25s ease, background 0.25s ease;
         }
 
         .stat-card:hover {
-            transform: translateY(-4px);
-            border-color: rgba(56, 189, 248, 0.28);
+            border-color: rgba(56, 189, 248, 0.22);
         }
 
         .stat-card.stat-theme-danger {
@@ -274,6 +277,17 @@
             margin-bottom: 24px;
         }
 
+        .section-secondary {
+            background:
+                linear-gradient(180deg, rgba(13, 20, 34, 0.86), rgba(9, 16, 28, 0.72)),
+                radial-gradient(circle at top right, rgba(56, 189, 248, 0.04), transparent 34%);
+        }
+
+        .primary-visual {
+            border-color: rgba(56, 189, 248, 0.24);
+            box-shadow: 0 22px 46px rgba(2, 6, 23, 0.28);
+        }
+
         .section-header {
             margin-bottom: 20px;
         }
@@ -293,6 +307,10 @@
             justify-content: center;
             align-items: center;
             min-height: 360px;
+        }
+
+        .primary-visual .chart-container {
+            min-height: 430px;
         }
 
         .chart-info {
@@ -335,14 +353,14 @@
 
         .analytics-grid {
             display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-columns: repeat(3, minmax(0, 1fr));
             gap: 16px;
             margin-bottom: 24px;
         }
 
         .attempts-section {
             display: grid;
-            grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr);
+            grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.95fr);
             gap: 16px;
             align-items: start;
         }
@@ -362,16 +380,23 @@
             min-width: 0;
         }
 
+        .panel-secondary {
+            background:
+                linear-gradient(180deg, rgba(12, 18, 31, 0.84), rgba(9, 16, 28, 0.7)),
+                radial-gradient(circle at top right, rgba(56, 189, 248, 0.04), transparent 34%);
+            box-shadow: 0 14px 28px rgba(15, 23, 42, 0.2);
+        }
+
         .analytics-grid .panel {
             min-height: 320px;
         }
 
         .panel-recent {
-            min-height: 760px;
+            min-height: 700px;
         }
 
         .panel-side {
-            min-height: 372px;
+            min-height: 336px;
         }
 
         .panel-header {
@@ -475,8 +500,7 @@
                 radial-gradient(circle at top right, rgba(56, 189, 248, 0.08), transparent 28%);
             border: 1px solid rgba(148, 163, 184, 0.14);
             border-left: 4px solid #64748b;
-            box-shadow: 0 12px 24px rgba(2, 6, 23, 0.18);
-            animation: slideIn 0.28s ease;
+            box-shadow: 0 8px 18px rgba(2, 6, 23, 0.14);
         }
 
         .attempt-item.success {
@@ -920,7 +944,7 @@
         }
 
         .section-divider {
-            margin: 4px 0 20px;
+            margin: 6px 0 18px;
         }
 
         @keyframes slideIn {
@@ -1061,9 +1085,8 @@
         <div class="page-status">
             <div class="page-status-badge">Статус страницы: оперативная панель</div>
             <div class="page-status-copy">
-                Оперативная панель является основным рабочим режимом Cyber Vis. Она показывает,
-                что происходит сейчас, какие источники активности требуют внимания и как меняется
-                поток событий безопасности в реальном времени.
+                Оперативная панель является основной рабочей зоной Cyber Vis.
+                Сначала она показывает текущую обстановку, затем ведет к истории и аналитике.
             </div>
         </div>
 
@@ -1071,52 +1094,38 @@
             <div class="eyebrow">Cyber Vis / Оперативная панель</div>
             <h1>Мониторинг событий безопасности в реальном времени</h1>
             <p>
-                События аутентификации и подозрительная активность поступают из API и журналов событий,
-                классифицируются на backend, сохраняются в SQLite и передаются в оперативную панель через WebSocket.
+                Панель получает поток событий из backend и показывает его в реальном времени через WebSocket,
+                а накопленную структуру выборки — через API и SQLite.
             </p>
 
             <div class="header-actions">
-                <a class="button secondary" href="analytics.html">Перейти к аналитике</a>
-                <a class="ghost-button" href="detail.html?metric=high_severity">Раздел высокого риска</a>
-                <a class="ghost-button" href="detail.html?metric=failed">Раздел инцидентов</a>
+                <a class="button secondary" href="analytics.html">Открыть аналитику</a>
                 <a class="ghost-button" href="system.html">Как работает система</a>
             </div>
 
             <div class="monitor-context">
                 <div class="monitor-context-item">
                     <span class="monitor-context-label">Что показывает панель</span>
-                    <span class="monitor-context-copy">Текущую активность, поток новых событий, карту источников и реакцию системы на инциденты.</span>
+                    <span class="monitor-context-copy">Состояние сейчас, главный график потока и нижнюю детализацию по событиям.</span>
                 </div>
                 <div class="monitor-context-item">
                     <span class="monitor-context-label">Что обновляется в реальном времени</span>
-                    <span class="monitor-context-copy">Лента событий и статус потока обновляются через WebSocket сразу после поступления новых записей.</span>
+                    <span class="monitor-context-copy">Статус потока и лента новых событий обновляются сразу после прихода записей.</span>
                 </div>
                 <div class="monitor-context-item">
                     <span class="monitor-context-label">Как читать время</span>
-                    <span class="monitor-context-copy">Сейчас — верхние индикаторы и лента событий, за период — статистика и карта, история — последние записи по страницам.</span>
+                    <span class="monitor-context-copy">Верх — сейчас, центр — общая картина за период, низ — история, поток и вторичная аналитика.</span>
                 </div>
-            </div>
-
-            <div class="monitor-jump-nav" aria-label="Быстрые переходы по панели">
-                <a class="jump-chip" href="#realtimeNow">Сейчас</a>
-                <a class="jump-chip" href="#liveStream">Поток</a>
-                <a class="jump-chip" href="#historyDetails">История</a>
-                <a class="jump-chip" href="#analyticsPeriod">Аналитика</a>
-                <a class="jump-chip" href="#geoMap">Карта</a>
-            </div>
-
-            <div class="mobile-panel-note">
-                На мобильном экране сначала смотри блок «Что происходит сейчас», затем поток событий и только после этого переходи к истории, аналитике и карте.
             </div>
         </div>
 
         <div class="connection-status disconnected" id="wsStatus">Подключение...</div>
         <div id="errorContainer"></div>
 
-        <div class="chart-section" id="realtimeNow">
+        <div class="chart-section section-secondary" id="realtimeNow">
             <div class="section-header">
                 <h2>Что происходит сейчас</h2>
-                <p>Верхний блок показывает только состояние потока и короткие интервалы наблюдения: статус соединения, последние 10 минут, последний час и действующие блокировки.</p>
+                <p>Верхний блок отвечает только на один вопрос: что происходит прямо сейчас.</p>
             </div>
 
             <div class="stats-grid primary-stats-grid">
@@ -1130,12 +1139,12 @@
                     <div class="stat-value" id="last10MinAttempts">0</div>
                     <div class="stat-label">Событий за 10 минут</div>
                 </div>
-                <div class="stat-card">
-                    <div class="stat-icon">1h</div>
-                    <div class="stat-value" id="lastHourAttempts">0</div>
-                    <div class="stat-label">Событий за час</div>
-                </div>
                 <div class="stat-card stat-theme-danger">
+                    <div class="stat-icon">риск</div>
+                    <div class="stat-value" id="highSeverityEvents">0</div>
+                    <div class="stat-label">Инциденты высокого риска</div>
+                </div>
+                <div class="stat-card stat-theme-warning">
                     <div class="stat-icon">блок</div>
                     <div class="stat-value" id="blockedIpsPrimary">0</div>
                     <div class="stat-label">Активные блокировки</div>
@@ -1143,70 +1152,10 @@
             </div>
         </div>
 
-        <div class="chart-section" id="analyticsPeriod">
+        <div class="chart-section primary-visual" id="primaryVisual">
             <div class="section-header">
-                <h2>Контекст за период</h2>
-                <p>Эти показатели описывают накопленную backend-выборку: сколько событий накоплено, какие журналы участвуют в картине и сколько источников или учетных записей уже попало в анализ.</p>
-            </div>
-
-            <div class="stats-grid secondary-stats-grid" id="statsGrid">
-                <div class="stat-card">
-                    <div class="stat-icon">все</div>
-                    <div class="stat-value" id="totalAttempts">0</div>
-                    <div class="stat-label">Всего событий (накоплено)</div>
-                </div>
-                <div class="stat-card stat-theme-success">
-                    <div class="stat-icon">усп</div>
-                    <div class="stat-value" id="successfulAttempts">0</div>
-                    <div class="stat-label">Успешные входы (накоплено)</div>
-                </div>
-                <div class="stat-card stat-theme-danger">
-                    <div class="stat-icon">ошб</div>
-                    <div class="stat-value" id="failedAttempts">0</div>
-                    <div class="stat-label">Неудачные события (накоплено)</div>
-                </div>
-                <div class="stat-card stat-theme-warning">
-                    <div class="stat-icon">риск</div>
-                    <div class="stat-value" id="highSeverityEvents">0</div>
-                    <div class="stat-label">Высокий риск (накоплено)</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon">поль</div>
-                    <div class="stat-value" id="uniqueUsers">0</div>
-                    <div class="stat-label">Уникальные учетные записи</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon">ip</div>
-                    <div class="stat-value" id="uniqueIPs">0</div>
-                    <div class="stat-label">Уникальные IP</div>
-                </div>
-                <div class="stat-card">
-                    <div class="stat-icon">лог</div>
-                    <div class="stat-value" id="logSources">0</div>
-                    <div class="stat-label">Источники журналов</div>
-                </div>
-            </div>
-
-            <div class="monitor-context">
-                <div class="monitor-context-item">
-                    <span class="monitor-context-label">Интервальные показатели</span>
-                    <span class="monitor-context-copy">События за 10 минут и за час относятся к коротким окнам наблюдения и помогают быстро заметить всплеск активности.</span>
-                </div>
-                <div class="monitor-context-item">
-                    <span class="monitor-context-label">Накопленные показатели</span>
-                    <span class="monitor-context-copy">Общее число событий, успешные и неудачные входы, высокий риск и источники журналов описывают текущую backend-выборку, а не одну секунду времени.</span>
-                </div>
-                <div class="monitor-context-item">
-                    <span class="monitor-context-label">Как читать карту и блокировки</span>
-                    <span class="monitor-context-copy">Карта показывает накопленную географию за период, а блокировки отражают текущую реакцию системы на уже обработанные события.</span>
-                </div>
-            </div>
-        </div>
-
-        <div class="chart-section">
-            <div class="section-header">
-                <h2>Накопленная аналитика за период</h2>
-                <p>Диаграмма и сводки ниже показывают распределение событий по накопленной выборке и помогают прочитать общую структуру потока, а не только состояние в текущую секунду.</p>
+                <h2>Главная визуализация потока</h2>
+                <p>Диаграмма показывает общую структуру накопленной выборки за период и остается главным визуальным центром панели.</p>
             </div>
 
             <div class="chart-container">
@@ -1230,66 +1179,49 @@
             <div class="chart-state-message" id="chartStateMessage"></div>
         </div>
 
-        <div class="analytics-grid">
-            <div class="panel">
-                <div class="panel-header">
-                    <div class="panel-title">Источники журналов за период</div>
-                    <div class="panel-count" id="analyticsLogSourceCount">0</div>
-                </div>
-                <div class="attempts-list" id="analyticsLogSources">
-                    <div class="empty-state">Загрузка аналитики...</div>
-                </div>
-            </div>
-
-            <div class="panel">
-                <div class="panel-header">
-                    <div class="panel-title">Сводка по критичности</div>
-                    <div class="panel-count" id="analyticsSeverityCount">0</div>
-                </div>
-                <div class="attempts-list" id="analyticsSeverity">
-                    <div class="empty-state">Загрузка аналитики...</div>
-                </div>
-            </div>
-
-            <div class="panel">
-                <div class="panel-header">
-                    <div class="panel-title">Самые активные IP-источники</div>
-                    <div class="panel-count" id="analyticsIpsCount">0</div>
-                </div>
-                <div class="attempts-list" id="analyticsTopIps">
-                    <div class="empty-state">Загрузка аналитики...</div>
-                </div>
-            </div>
-
-            <div class="panel">
-                <div class="panel-header">
-                    <div class="panel-title">Целевые учетные записи</div>
-                    <div class="panel-count" id="analyticsUsersCount">0</div>
-                </div>
-                <div class="attempts-list" id="analyticsTopUsers">
-                    <div class="empty-state">Загрузка аналитики...</div>
-                </div>
-            </div>
-        </div>
-
-        <div class="map-section" id="geoMap">
+        <div class="chart-section section-secondary" id="analyticsPeriod">
             <div class="section-header">
-                <h2>География источников за период</h2>
-                <p>Карта показывает накопленную географию источников активности за период, а не мгновенное положение потока. Если точные координаты недоступны, маркеры переходят к центру страны.</p>
+                <h2>Контекст выборки</h2>
+                <p>Этот блок нужен для накопленных показателей и не смешивается с состоянием текущей секунды.</p>
             </div>
-            <div id="attackMap"></div>
-            <div class="map-legend">
-                <span><span class="legend-dot legend-success"></span>успешное событие</span>
-                <span><span class="legend-dot legend-failed"></span>неудачное событие или атакующая активность</span>
+
+            <div class="stats-grid secondary-stats-grid" id="statsGrid">
+                <div class="stat-card">
+                    <div class="stat-icon">все</div>
+                    <div class="stat-value" id="totalAttempts">0</div>
+                    <div class="stat-label">Всего событий</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">поль</div>
+                    <div class="stat-value" id="uniqueUsers">0</div>
+                    <div class="stat-label">Учетные записи</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">ip</div>
+                    <div class="stat-value" id="uniqueIPs">0</div>
+                    <div class="stat-label">Уникальные IP</div>
+                </div>
             </div>
-            <div class="map-empty-state" id="mapEmptyState">
-                Координаты появятся после поступления событий с публичных IP-адресов.
+
+            <div class="monitor-context monitor-context-secondary">
+                <div class="monitor-context-item">
+                    <span class="monitor-context-label">Сейчас</span>
+                    <span class="monitor-context-copy">Верхние четыре метрики относятся к текущему состоянию потока.</span>
+                </div>
+                <div class="monitor-context-item">
+                    <span class="monitor-context-label">За период</span>
+                    <span class="monitor-context-copy">Диаграмма и контекст показывают накопленную выборку backend за доступный интервал.</span>
+                </div>
+                <div class="monitor-context-item">
+                    <span class="monitor-context-label">Ниже</span>
+                    <span class="monitor-context-copy">История, поток, блокировки и вторичная аналитика нужны для уточнения найденного сигнала.</span>
+                </div>
             </div>
         </div>
 
         <div class="section-header section-divider" id="historyDetails">
-            <h2>История и детализация</h2>
-            <p>Нижний блок разводит историю событий, текущий поток в реальном времени и реакцию системы на инциденты, чтобы время внутри панели не смешивалось.</p>
+            <h2>Детали и история</h2>
+            <p>Нижняя часть панели хранит историю, живой поток и вторичную аналитику без конкуренции с главным графиком.</p>
         </div>
 
         <div class="attempts-section">
@@ -1297,7 +1229,7 @@
                 <div class="panel-header">
                     <div class="panel-title-wrap">
                         <div class="panel-title">История событий</div>
-                        <div class="panel-caption">Хронологическая лента последних записей с разбивкой по страницам. Это исторический срез, а не поток текущей секунды.</div>
+                        <div class="panel-caption">Последние записи по страницам. Это исторический срез, а не поток текущей секунды.</div>
                     </div>
                     <div class="panel-count" id="recentAttemptsCount">0</div>
                 </div>
@@ -1319,8 +1251,8 @@
                 <div class="panel panel-side" id="liveStream">
                     <div class="panel-header">
                         <div class="panel-title-wrap">
-                            <div class="panel-title">Сейчас: поток в реальном времени</div>
-                            <div class="panel-caption">Новые события появляются сверху сразу после прихода по WebSocket и отражают актуальное состояние прямо сейчас.</div>
+                            <div class="panel-title">Поток в реальном времени</div>
+                            <div class="panel-caption">Новые события появляются сверху сразу после прихода по WebSocket.</div>
                         </div>
                         <div class="panel-count" id="liveAttemptsCount">0</div>
                     </div>
@@ -1332,8 +1264,8 @@
                 <div class="panel panel-side">
                     <div class="panel-header">
                         <div class="panel-title-wrap">
-                            <div class="panel-title">Реакция системы: блокировки</div>
-                            <div class="panel-caption">Список адресов, которые система временно или постоянно ограничила по итогам обработки событий.</div>
+                            <div class="panel-title">Блокировки</div>
+                            <div class="panel-caption">Адреса, которые система временно или постоянно ограничила по итогам обработки.</div>
                         </div>
                         <div class="panel-count" id="blockedIpsCount">0</div>
                     </div>
@@ -1341,6 +1273,53 @@
                         <div class="empty-state">Активных блокировок нет</div>
                     </div>
                 </div>
+            </div>
+        </div>
+
+        <div class="analytics-grid analytics-grid-secondary">
+            <div class="panel panel-secondary">
+                <div class="panel-header">
+                    <div class="panel-title">Критичность</div>
+                    <div class="panel-count" id="analyticsSeverityCount">0</div>
+                </div>
+                <div class="attempts-list" id="analyticsSeverity">
+                    <div class="empty-state">Загрузка аналитики...</div>
+                </div>
+            </div>
+
+            <div class="panel panel-secondary">
+                <div class="panel-header">
+                    <div class="panel-title">Активные IP-источники</div>
+                    <div class="panel-count" id="analyticsIpsCount">0</div>
+                </div>
+                <div class="attempts-list" id="analyticsTopIps">
+                    <div class="empty-state">Загрузка аналитики...</div>
+                </div>
+            </div>
+
+            <div class="panel panel-secondary">
+                <div class="panel-header">
+                    <div class="panel-title">Целевые учетные записи</div>
+                    <div class="panel-count" id="analyticsUsersCount">0</div>
+                </div>
+                <div class="attempts-list" id="analyticsTopUsers">
+                    <div class="empty-state">Загрузка аналитики...</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="map-section section-secondary" id="geoMap">
+            <div class="section-header">
+                <h2>География источников</h2>
+                <p>Карта остается вторичной визуализацией и помогает уточнить географию накопленной активности за период.</p>
+            </div>
+            <div id="attackMap"></div>
+            <div class="map-legend">
+                <span><span class="legend-dot legend-success"></span>успешное событие</span>
+                <span><span class="legend-dot legend-failed"></span>неудачное событие или атакующая активность</span>
+            </div>
+            <div class="map-empty-state" id="mapEmptyState">
+                Координаты появятся после поступления событий с публичных IP-адресов.
             </div>
         </div>
 
