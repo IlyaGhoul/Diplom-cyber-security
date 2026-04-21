@@ -21,6 +21,16 @@
             <a class="site-nav-link" href="project.html">О проекте</a>
         </nav>
 
+        <div class="page-path" aria-label="Положение в структуре">
+            <a class="page-path-link" href="index.html">Обзор системы</a>
+            <span class="page-path-separator">/</span>
+            <a class="page-path-link" href="analytics.html">Аналитика</a>
+            <span class="page-path-separator">/</span>
+            <span class="page-path-current">Фокусный раздел</span>
+            <span class="page-path-separator">/</span>
+            <span class="page-path-context">Детальный разбор метрики</span>
+        </div>
+
         <div class="page-status">
             <div class="page-status-badge">Статус страницы: аналитика</div>
             <div class="page-status-copy">
@@ -31,8 +41,8 @@
 
         <section class="detail-hero surface">
             <div class="detail-topbar">
-                <button class="metric-back" id="backButton" type="button">Назад</button>
-                <a class="ghost-button" href="analytics.html">К аналитике</a>
+                <a class="metric-back" href="analytics.html">К аналитике</a>
+                <a class="ghost-button" href="index.html">К обзору системы</a>
                 <a class="ghost-button" href="monitor.html">Оперативная панель</a>
                 <button class="ghost-button" id="detailRefresh" type="button">Обновить</button>
                 <div class="status-pill" id="detailStatus">Загрузка...</div>
@@ -92,6 +102,39 @@
                 </div>
             </section>
         </main>
+
+        <section class="detail-cta-section">
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Переходы после разбора</div>
+                    <h2>После чтения метрики можно сразу вернуться в нужный режим</h2>
+                </div>
+                <p>
+                    Детальный разбор не должен обрывать маршрут пользователя: из этого раздела можно перейти обратно
+                    к общему обзору, к списку аналитических вопросов или сразу в оперативную панель.
+                </p>
+            </div>
+
+            <div class="cta-grid">
+                <a class="cta-card" href="analytics.html">
+                    <h3>К аналитике</h3>
+                    <p>Вернуться к списку аналитических разделов и выбрать другой вопрос по данным без потери контекста.</p>
+                    <span class="stat-action">Открыть аналитические разделы</span>
+                </a>
+
+                <a class="cta-card" href="monitor.html">
+                    <h3>К оперативной панели</h3>
+                    <p>Перейти в основной рабочий режим и проверить, как вывод по метрике соотносится с текущим потоком событий.</p>
+                    <span class="stat-action">Открыть рабочий режим</span>
+                </a>
+
+                <a class="cta-card" href="index.html">
+                    <h3>К обзору системы</h3>
+                    <p>Вернуться на главную страницу комплекса и снова пройти путь от обзора к нужному разделу.</p>
+                    <span class="stat-action">Открыть обзор</span>
+                </a>
+            </div>
+        </section>
 
         <div class="footer-note">
             Последнее обновление данных: <span id="detailLastUpdate">--</span>

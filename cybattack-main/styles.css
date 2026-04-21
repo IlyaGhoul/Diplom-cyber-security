@@ -69,7 +69,48 @@ select {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
+    position: sticky;
+    top: 18px;
+    z-index: 24;
+    padding: 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    background: rgba(8, 17, 31, 0.78);
+    backdrop-filter: blur(18px);
     margin-bottom: 18px;
+}
+
+.page-path {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 18px;
+    color: var(--muted);
+    font-size: 0.88rem;
+}
+
+.page-path-link {
+    color: #d7eefc;
+    font-weight: 700;
+    transition: color 0.2s ease;
+}
+
+.page-path-link:hover {
+    color: #ffffff;
+}
+
+.page-path-separator {
+    color: rgba(148, 163, 184, 0.54);
+}
+
+.page-path-current {
+    color: var(--text);
+    font-weight: 800;
+}
+
+.page-path-context {
+    color: var(--muted);
 }
 
 .site-nav-link {
@@ -906,6 +947,11 @@ select {
         padding: 18px;
     }
 
+    .site-nav {
+        top: 12px;
+        padding: 10px;
+    }
+
     .hero-copy,
     .hero-side,
     .detail-hero,
@@ -946,6 +992,11 @@ select {
     .ghost-button,
     .metric-back {
         width: 100%;
+    }
+
+    .page-path {
+        gap: 8px;
+        font-size: 0.82rem;
     }
 
     .detail-item-head {

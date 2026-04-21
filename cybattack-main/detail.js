@@ -761,17 +761,6 @@
     };
 
     const bindNavigation = () => {
-        const backButton = byId("backButton");
-        if (backButton) {
-            backButton.addEventListener("click", () => {
-                if (document.referrer && document.referrer.startsWith(location.origin)) {
-                    history.back();
-                    return;
-                }
-                location.href = "index.html";
-            });
-        }
-
         const refreshButton = byId("detailRefresh");
         if (refreshButton) {
             refreshButton.addEventListener("click", loadMetricPage);
