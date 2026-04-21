@@ -42,7 +42,7 @@
                 radial-gradient(circle at top left, rgba(56, 189, 248, 0.18), transparent 28%),
                 radial-gradient(circle at top right, rgba(239, 68, 68, 0.14), transparent 22%),
                 linear-gradient(135deg, var(--bg-top), var(--bg-bottom));
-            font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            font-family: var(--sans);
         }
 
         .container {
@@ -54,7 +54,9 @@
         .panel,
         .chart-section,
         .map-section {
-            background: var(--panel);
+            background:
+                linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(9, 16, 28, 0.78)),
+                radial-gradient(circle at top right, rgba(56, 189, 248, 0.1), transparent 34%);
             border: 1px solid var(--panel-border);
             box-shadow: var(--shadow);
             backdrop-filter: blur(10px);
@@ -64,6 +66,16 @@
             border-radius: 22px;
             padding: 28px 32px;
             margin-bottom: 24px;
+        }
+
+        .monitor-page .header::before {
+            content: "";
+            display: block;
+            width: 148px;
+            height: 3px;
+            margin-bottom: 18px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, rgba(34, 197, 94, 0.92), rgba(56, 189, 248, 0.92), rgba(239, 68, 68, 0.9));
         }
 
         .header h1 {
@@ -956,7 +968,7 @@
         }
     </style>
 </head>
-<body>
+<body class="monitor-page">
     <div class="page-shell container">
         <nav class="site-nav" aria-label="Основная навигация">
             <a class="site-nav-link" href="index.html">Обзор системы</a>
