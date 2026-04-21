@@ -201,7 +201,7 @@
         }
 
         .primary-stats-grid {
-            grid-template-columns: repeat(5, minmax(0, 1fr));
+            grid-template-columns: repeat(4, minmax(0, 1fr));
             margin-bottom: 0;
         }
 
@@ -934,7 +934,7 @@
             }
 
             .primary-stats-grid {
-                grid-template-columns: repeat(3, minmax(0, 1fr));
+                grid-template-columns: repeat(2, minmax(0, 1fr));
             }
 
             .secondary-stats-grid {
@@ -1110,7 +1110,7 @@
         <div class="chart-section" id="realtimeNow">
             <div class="section-header">
                 <h2>Что происходит сейчас</h2>
-                <p>Верхний блок отвечает на главный вопрос панели: есть ли поток событий, сколько новых инцидентов видно сейчас и требуется ли немедленное внимание.</p>
+                <p>Верхний блок показывает только состояние потока и короткие интервалы наблюдения: статус соединения, последние 10 минут, последний час и действующие блокировки.</p>
             </div>
 
             <div class="stats-grid primary-stats-grid">
@@ -1124,15 +1124,10 @@
                     <div class="stat-value" id="last10MinAttempts">0</div>
                     <div class="stat-label">Событий за 10 минут</div>
                 </div>
-                <div class="stat-card stat-theme-danger">
-                    <div class="stat-icon">ошб</div>
-                    <div class="stat-value" id="failedAttempts">0</div>
-                    <div class="stat-label">Неудачные события</div>
-                </div>
-                <div class="stat-card stat-theme-warning">
-                    <div class="stat-icon">риск</div>
-                    <div class="stat-value" id="highSeverityEvents">0</div>
-                    <div class="stat-label">Высокая критичность</div>
+                <div class="stat-card">
+                    <div class="stat-icon">1h</div>
+                    <div class="stat-value" id="lastHourAttempts">0</div>
+                    <div class="stat-label">Событий за час</div>
                 </div>
                 <div class="stat-card stat-theme-danger">
                     <div class="stat-icon">блок</div>
@@ -1145,19 +1140,29 @@
         <div class="chart-section" id="analyticsPeriod">
             <div class="section-header">
                 <h2>Контекст за период</h2>
-                <p>Эти показатели помогают читать накопленную картину по потоку данных: объем событий, источники активности, пользователей и интервалы наблюдения.</p>
+                <p>Эти показатели описывают накопленную backend-выборку: сколько событий накоплено, какие журналы участвуют в картине и сколько источников или учетных записей уже попало в анализ.</p>
             </div>
 
             <div class="stats-grid secondary-stats-grid" id="statsGrid">
                 <div class="stat-card">
                     <div class="stat-icon">все</div>
                     <div class="stat-value" id="totalAttempts">0</div>
-                    <div class="stat-label">Всего событий</div>
+                    <div class="stat-label">Всего событий (накоплено)</div>
                 </div>
                 <div class="stat-card stat-theme-success">
                     <div class="stat-icon">усп</div>
                     <div class="stat-value" id="successfulAttempts">0</div>
-                    <div class="stat-label">Успешные входы</div>
+                    <div class="stat-label">Успешные входы (накоплено)</div>
+                </div>
+                <div class="stat-card stat-theme-danger">
+                    <div class="stat-icon">ошб</div>
+                    <div class="stat-value" id="failedAttempts">0</div>
+                    <div class="stat-label">Неудачные события (накоплено)</div>
+                </div>
+                <div class="stat-card stat-theme-warning">
+                    <div class="stat-icon">риск</div>
+                    <div class="stat-value" id="highSeverityEvents">0</div>
+                    <div class="stat-label">Высокий риск (накоплено)</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-icon">поль</div>
@@ -1174,18 +1179,28 @@
                     <div class="stat-value" id="logSources">0</div>
                     <div class="stat-label">Источники журналов</div>
                 </div>
-                <div class="stat-card">
-                    <div class="stat-icon">1h</div>
-                    <div class="stat-value" id="lastHourAttempts">0</div>
-                    <div class="stat-label">Событий за час</div>
+            </div>
+
+            <div class="monitor-context">
+                <div class="monitor-context-item">
+                    <span class="monitor-context-label">Интервальные показатели</span>
+                    <span class="monitor-context-copy">События за 10 минут и за час относятся к коротким окнам наблюдения и помогают быстро заметить всплеск активности.</span>
+                </div>
+                <div class="monitor-context-item">
+                    <span class="monitor-context-label">Накопленные показатели</span>
+                    <span class="monitor-context-copy">Общее число событий, успешные и неудачные входы, высокий риск и источники журналов описывают текущую backend-выборку, а не одну секунду времени.</span>
+                </div>
+                <div class="monitor-context-item">
+                    <span class="monitor-context-label">Как читать карту и блокировки</span>
+                    <span class="monitor-context-copy">Карта показывает накопленную географию за период, а блокировки отражают текущую реакцию системы на уже обработанные события.</span>
                 </div>
             </div>
         </div>
 
         <div class="chart-section">
             <div class="section-header">
-                <h2>Аналитика за период</h2>
-                <p>Диаграмма и сводки ниже показывают накопленное распределение событий и помогают прочитать общую структуру потока, а не только состояние в текущую секунду.</p>
+                <h2>Накопленная аналитика за период</h2>
+                <p>Диаграмма и сводки ниже показывают распределение событий по накопленной выборке и помогают прочитать общую структуру потока, а не только состояние в текущую секунду.</p>
             </div>
 
             <div class="chart-container">
@@ -1253,7 +1268,7 @@
         <div class="map-section" id="geoMap">
             <div class="section-header">
                 <h2>География источников за период</h2>
-                <p>Карта показывает накопленную географию источников активности. Если точные координаты недоступны, маркеры переходят к центру страны.</p>
+                <p>Карта показывает накопленную географию источников активности за период, а не мгновенное положение потока. Если точные координаты недоступны, маркеры переходят к центру страны.</p>
             </div>
             <div id="attackMap"></div>
             <div class="map-legend">
