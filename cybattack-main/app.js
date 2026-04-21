@@ -220,15 +220,19 @@
 
     const setConnectionStatus = (connected) => {
         const statusElement = byId("wsStatus");
-        if (!statusElement) return;
+        const statusText = connected ? "онлайн" : "офлайн";
 
-        if (connected) {
-            statusElement.textContent = "WebSocket подключен";
-            statusElement.className = "connection-status connected";
-        } else {
-            statusElement.textContent = "WebSocket недоступен";
-            statusElement.className = "connection-status disconnected";
+        if (statusElement) {
+            if (connected) {
+                statusElement.textContent = "WebSocket подключен";
+                statusElement.className = "connection-status connected";
+            } else {
+                statusElement.textContent = "WebSocket недоступен";
+                statusElement.className = "connection-status disconnected";
+            }
         }
+
+        setText("streamStatusValue", statusText);
     };
 
     const showError = (message) => {
@@ -546,6 +550,7 @@
         }
 
         setText("blockedIpsCount", items.length);
+        setText("blockedIpsPrimary", items.length);
     };
 
     const renderAnalyticsList = (listId, countId, items, renderItem, emptyText = "Нет данных") => {

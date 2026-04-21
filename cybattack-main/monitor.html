@@ -86,6 +86,36 @@
             margin-top: 18px;
         }
 
+        .monitor-context {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .monitor-context-item {
+            padding: 14px 16px;
+            border-radius: 16px;
+            background: rgba(15, 23, 42, 0.58);
+            border: 1px solid rgba(148, 163, 184, 0.12);
+        }
+
+        .monitor-context-label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--accent);
+            font-size: 0.78rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+        }
+
+        .monitor-context-copy {
+            color: #dbeafe;
+            line-height: 1.55;
+            font-size: 0.93rem;
+        }
+
         .connection-status {
             position: fixed;
             top: 20px;
@@ -118,6 +148,16 @@
             margin-bottom: 24px;
         }
 
+        .primary-stats-grid {
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            margin-bottom: 0;
+        }
+
+        .secondary-stats-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            margin-bottom: 0;
+        }
+
         .stat-card {
             background: rgba(15, 23, 42, 0.82);
             border: 1px solid rgba(148, 163, 184, 0.14);
@@ -129,6 +169,30 @@
         .stat-card:hover {
             transform: translateY(-4px);
             border-color: rgba(56, 189, 248, 0.28);
+        }
+
+        .stat-card.stat-theme-danger {
+            background:
+                linear-gradient(180deg, rgba(38, 13, 18, 0.96), rgba(29, 11, 17, 0.84)),
+                radial-gradient(circle at top right, rgba(239, 68, 68, 0.18), transparent 34%);
+        }
+
+        .stat-card.stat-theme-warning {
+            background:
+                linear-gradient(180deg, rgba(38, 24, 7, 0.96), rgba(28, 19, 7, 0.84)),
+                radial-gradient(circle at top right, rgba(245, 158, 11, 0.18), transparent 34%);
+        }
+
+        .stat-card.stat-theme-success {
+            background:
+                linear-gradient(180deg, rgba(9, 27, 20, 0.94), rgba(8, 20, 18, 0.82)),
+                radial-gradient(circle at top right, rgba(34, 197, 94, 0.18), transparent 34%);
+        }
+
+        .stat-card.stat-theme-accent {
+            background:
+                linear-gradient(180deg, rgba(9, 22, 39, 0.96), rgba(8, 18, 33, 0.84)),
+                radial-gradient(circle at top right, rgba(56, 189, 248, 0.18), transparent 34%);
         }
 
         .stat-icon {
@@ -797,6 +861,10 @@
             background: rgba(56, 189, 248, 0.24);
         }
 
+        .section-divider {
+            margin: 4px 0 20px;
+        }
+
         @keyframes slideIn {
             from {
                 opacity: 0;
@@ -810,6 +878,14 @@
 
         @media (max-width: 1200px) {
             .stats-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+
+            .primary-stats-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+
+            .secondary-stats-grid {
                 grid-template-columns: repeat(3, minmax(0, 1fr));
             }
 
@@ -830,6 +906,9 @@
             }
 
             .stats-grid,
+            .primary-stats-grid,
+            .secondary-stats-grid,
+            .monitor-context,
             .chart-info {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
@@ -862,6 +941,9 @@
 
         @media (max-width: 560px) {
             .stats-grid,
+            .primary-stats-grid,
+            .secondary-stats-grid,
+            .monitor-context,
             .chart-info {
                 grid-template-columns: 1fr;
             }
@@ -907,63 +989,105 @@
                 <a class="ghost-button" href="detail.html?metric=failed">Раздел инцидентов</a>
                 <a class="ghost-button" href="system.html">Как работает система</a>
             </div>
+
+            <div class="monitor-context">
+                <div class="monitor-context-item">
+                    <span class="monitor-context-label">Что показывает панель</span>
+                    <span class="monitor-context-copy">Текущую активность, поток новых событий, карту источников и реакцию системы на инциденты.</span>
+                </div>
+                <div class="monitor-context-item">
+                    <span class="monitor-context-label">Что обновляется в реальном времени</span>
+                    <span class="monitor-context-copy">Live-лента и статус потока обновляются через WebSocket сразу после поступления новых записей.</span>
+                </div>
+                <div class="monitor-context-item">
+                    <span class="monitor-context-label">Как читать время</span>
+                    <span class="monitor-context-copy">Сейчас — верхние индикаторы и live-лента, за период — статистика и карта, история — последние записи по страницам.</span>
+                </div>
+            </div>
         </div>
 
         <div class="connection-status disconnected" id="wsStatus">Подключение...</div>
         <div id="errorContainer"></div>
 
-        <div class="stats-grid" id="statsGrid">
-            <div class="stat-card">
-                <div class="stat-icon">все</div>
-                <div class="stat-value" id="totalAttempts">0</div>
-                <div class="stat-label">Всего событий</div>
+        <div class="chart-section">
+            <div class="section-header">
+                <h2>Что происходит сейчас</h2>
+                <p>Верхний блок отвечает на главный вопрос панели: есть ли поток событий, сколько новых инцидентов видно сейчас и требуется ли немедленное внимание.</p>
             </div>
-            <div class="stat-card">
-                <div class="stat-icon">усп</div>
-                <div class="stat-value" id="successfulAttempts">0</div>
-                <div class="stat-label">Успешные входы</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">ошб</div>
-                <div class="stat-value" id="failedAttempts">0</div>
-                <div class="stat-label">Неудачные события</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">риск</div>
-                <div class="stat-value" id="highSeverityEvents">0</div>
-                <div class="stat-label">Высокая критичность</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">поль</div>
-                <div class="stat-value" id="uniqueUsers">0</div>
-                <div class="stat-label">Уникальные учетные записи</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">ip</div>
-                <div class="stat-value" id="uniqueIPs">0</div>
-                <div class="stat-label">Уникальные IP</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">лог</div>
-                <div class="stat-value" id="logSources">0</div>
-                <div class="stat-label">Источники журналов</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">1h</div>
-                <div class="stat-value" id="lastHourAttempts">0</div>
-                <div class="stat-label">Событий за час</div>
-            </div>
-            <div class="stat-card">
-                <div class="stat-icon">10m</div>
-                <div class="stat-value" id="last10MinAttempts">0</div>
-                <div class="stat-label">Событий за 10 минут</div>
+
+            <div class="stats-grid primary-stats-grid">
+                <div class="stat-card stat-theme-success">
+                    <div class="stat-icon">поток</div>
+                    <div class="stat-value" id="streamStatusValue">--</div>
+                    <div class="stat-label">Статус потока</div>
+                </div>
+                <div class="stat-card stat-theme-accent">
+                    <div class="stat-icon">10m</div>
+                    <div class="stat-value" id="last10MinAttempts">0</div>
+                    <div class="stat-label">Событий за 10 минут</div>
+                </div>
+                <div class="stat-card stat-theme-danger">
+                    <div class="stat-icon">ошб</div>
+                    <div class="stat-value" id="failedAttempts">0</div>
+                    <div class="stat-label">Неудачные события</div>
+                </div>
+                <div class="stat-card stat-theme-warning">
+                    <div class="stat-icon">риск</div>
+                    <div class="stat-value" id="highSeverityEvents">0</div>
+                    <div class="stat-label">Высокая критичность</div>
+                </div>
+                <div class="stat-card stat-theme-danger">
+                    <div class="stat-icon">блок</div>
+                    <div class="stat-value" id="blockedIpsPrimary">0</div>
+                    <div class="stat-label">Активные блокировки</div>
+                </div>
             </div>
         </div>
 
         <div class="chart-section">
             <div class="section-header">
-                <h2>Структура событий и атак</h2>
-                <p>Диаграмма показывает распределение попыток аутентификации и выявленных шаблонов атак в текущем наборе данных.</p>
+                <h2>Контекст за период</h2>
+                <p>Эти показатели помогают читать накопленную картину по потоку данных: объем событий, источники активности, пользователей и интервалы наблюдения.</p>
+            </div>
+
+            <div class="stats-grid secondary-stats-grid" id="statsGrid">
+                <div class="stat-card">
+                    <div class="stat-icon">все</div>
+                    <div class="stat-value" id="totalAttempts">0</div>
+                    <div class="stat-label">Всего событий</div>
+                </div>
+                <div class="stat-card stat-theme-success">
+                    <div class="stat-icon">усп</div>
+                    <div class="stat-value" id="successfulAttempts">0</div>
+                    <div class="stat-label">Успешные входы</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">поль</div>
+                    <div class="stat-value" id="uniqueUsers">0</div>
+                    <div class="stat-label">Уникальные учетные записи</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">ip</div>
+                    <div class="stat-value" id="uniqueIPs">0</div>
+                    <div class="stat-label">Уникальные IP</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">лог</div>
+                    <div class="stat-value" id="logSources">0</div>
+                    <div class="stat-label">Источники журналов</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">1h</div>
+                    <div class="stat-value" id="lastHourAttempts">0</div>
+                    <div class="stat-label">Событий за час</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="chart-section">
+            <div class="section-header">
+                <h2>Аналитика за период</h2>
+                <p>Диаграмма и сводки ниже показывают накопленное распределение событий и помогают прочитать общую структуру потока, а не только состояние в текущую секунду.</p>
             </div>
 
             <div class="chart-container">
@@ -989,7 +1113,7 @@
         <div class="analytics-grid">
             <div class="panel">
                 <div class="panel-header">
-                    <div class="panel-title">Источники журналов</div>
+                    <div class="panel-title">Источники журналов за период</div>
                     <div class="panel-count" id="analyticsLogSourceCount">0</div>
                 </div>
                 <div class="attempts-list" id="analyticsLogSources">
@@ -1030,8 +1154,8 @@
 
         <div class="map-section">
             <div class="section-header">
-                <h2>География источников атак</h2>
-                <p>Маркеры используют точную IP-геолокацию, а при ее отсутствии переходят к центру страны.</p>
+                <h2>География источников за период</h2>
+                <p>Карта показывает накопленную географию источников активности. Если точные координаты недоступны, маркеры переходят к центру страны.</p>
             </div>
             <div id="attackMap"></div>
             <div class="map-legend">
@@ -1043,12 +1167,17 @@
             </div>
         </div>
 
+        <div class="section-header section-divider">
+            <h2>История и детализация</h2>
+            <p>Нижний блок разводит историю событий, текущий realtime-поток и реакцию системы на инциденты, чтобы время внутри панели не смешивалось.</p>
+        </div>
+
         <div class="attempts-section">
             <div class="panel panel-recent">
                 <div class="panel-header">
                     <div class="panel-title-wrap">
-                        <div class="panel-title">Последние события</div>
-                        <div class="panel-caption">Компактная хронологическая лента с разбивкой по страницам, чтобы список не превращался в бесконечную колонку.</div>
+                        <div class="panel-title">История событий</div>
+                        <div class="panel-caption">Хронологическая лента последних записей с разбивкой по страницам. Это исторический срез, а не live-поток текущей секунды.</div>
                     </div>
                     <div class="panel-count" id="recentAttemptsCount">0</div>
                 </div>
@@ -1070,8 +1199,8 @@
                 <div class="panel panel-side">
                     <div class="panel-header">
                         <div class="panel-title-wrap">
-                            <div class="panel-title">Поток в реальном времени</div>
-                            <div class="panel-caption">Новые события появляются сверху сразу после прихода по WebSocket.</div>
+                            <div class="panel-title">Сейчас: поток в реальном времени</div>
+                            <div class="panel-caption">Новые события появляются сверху сразу после прихода по WebSocket и отражают актуальное состояние прямо сейчас.</div>
                         </div>
                         <div class="panel-count" id="liveAttemptsCount">0</div>
                     </div>
@@ -1083,8 +1212,8 @@
                 <div class="panel panel-side">
                     <div class="panel-header">
                         <div class="panel-title-wrap">
-                            <div class="panel-title">Заблокированные IP</div>
-                            <div class="panel-caption">Список адресов, которые система временно или постоянно ограничила.</div>
+                            <div class="panel-title">Реакция системы: блокировки</div>
+                            <div class="panel-caption">Список адресов, которые система временно или постоянно ограничила по итогам обработки событий.</div>
                         </div>
                         <div class="panel-count" id="blockedIpsCount">0</div>
                     </div>
