@@ -700,10 +700,16 @@
                 throw new Error(`HTTP ${response.status}`);
             }
             const payload = await response.json();
-            return payload.success ? payload.data : fallback;
+            return {
+                data: payload.success ? payload.data : fallback,
+                ok: payload.success === true,
+            };
         } catch (error) {
             console.error(`Ошибка загрузки ${path}:`, error);
-            return fallback;
+            return {
+                data: fallback,
+                ok: false,
+            };
         }
     };
 
@@ -734,7 +740,7 @@
     const loadMetricPage = async () => {
         setStatus("", "Загружаю данные...");
 
-        const [stats, attempts, blockedIps, analytics, chart] = await Promise.all([
+        const [statsResult, attemptsResult, blockedIpsResult, analyticsResult, chartResult] = await Promise.all([
             fetchJson("/api/stats", {}),
             fetchJson("/api/attempts?limit=40", []),
             fetchJson("/api/blocked-ips", []),
@@ -749,13 +755,25 @@
             }),
         ]);
 
+        const hasErrors = [statsResult, attemptsResult, blockedIpsResult, analyticsResult, chartResult]
+            .some((result) => result.ok !== true);
+
         renderPage({
-            stats,
-            attempts,
-            blockedIps,
-            analytics,
-            chart,
+            stats: statsResult.data,
+            attempts: attemptsResult.data,
+            blockedIps: blockedIpsResult.data,
+            analytics: analyticsResult.data,
+            chart: chartResult.data,
         });
+
+        if (hasErrors) {
+            setStatus("offline", "Часть данных временно недоступна");
+            const noteElement = byId("metricNote");
+            if (noteElement) {
+                noteElement.textContent = `${noteElement.textContent} Часть источников сейчас недоступна, поэтому раздел показан с резервными значениями.`;
+            }
+            return;
+        }
 
         setStatus("online", "Детали обновлены");
     };

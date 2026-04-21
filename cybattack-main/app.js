@@ -218,6 +218,22 @@
         element.style.display = visible ? "block" : "none";
     };
 
+    const setChartStateMessage = (message = "") => {
+        const element = byId("chartStateMessage");
+        if (!element) return;
+        element.textContent = message;
+        element.style.display = message ? "block" : "none";
+    };
+
+    const setContainerMessage = (listId, message, countId = null) => {
+        const container = byId(listId);
+        if (!container) return;
+        container.innerHTML = `<div class="empty-state">${escapeHtml(message)}</div>`;
+        if (countId) {
+            setText(countId, 0);
+        }
+    };
+
     const setConnectionStatus = (connected) => {
         const statusElement = byId("wsStatus");
         const statusText = connected ? "онлайн" : "офлайн";
@@ -233,6 +249,18 @@
         }
 
         setText("streamStatusValue", statusText);
+
+        if (connected && liveAttempts.length === 0) {
+            setContainerMessage("liveAttemptsList", "Ожидание новых событий...", "liveAttemptsCount");
+        }
+
+        if (!connected && liveAttempts.length === 0) {
+            setContainerMessage(
+                "liveAttemptsList",
+                "Поток событий временно недоступен. Ожидаю восстановление WebSocket.",
+                "liveAttemptsCount"
+            );
+        }
     };
 
     const showError = (message) => {
@@ -404,7 +432,7 @@
         container.innerHTML = "";
         const items = Array.isArray(attempts) ? attempts : [];
         if (items.length === 0) {
-            container.innerHTML = '<div class="empty-state">Нет данных</div>';
+            container.innerHTML = `<div class="empty-state">${escapeHtml(options.emptyText || "Нет данных")}</div>`;
         } else {
             items.forEach((attempt) => {
                 container.appendChild(createAttemptElement(attempt, options));
@@ -447,6 +475,28 @@
 
         if (nextButton) {
             nextButton.disabled = totalItems === 0 || recentAttemptsPage >= totalPages;
+        }
+    };
+
+    const setRecentAttemptsUnavailable = (message) => {
+        renderAttemptsList([], "recentAttemptsList", "recentAttemptsCount", {
+            compact: true,
+            totalCount: 0,
+            emptyText: message
+        });
+
+        const info = byId("recentAttemptsPageInfo");
+        const prevButton = byId("recentAttemptsPrev");
+        const nextButton = byId("recentAttemptsNext");
+
+        if (info) {
+            info.textContent = message;
+        }
+        if (prevButton) {
+            prevButton.disabled = true;
+        }
+        if (nextButton) {
+            nextButton.disabled = true;
         }
     };
 
@@ -505,7 +555,7 @@
         }
     };
 
-    const renderBlockedIps = (ips) => {
+    const renderBlockedIps = (ips, emptyText = "Активных блокировок нет") => {
         const container = byId("blockedIpsList");
         if (!container) return;
 
@@ -513,7 +563,7 @@
         const items = Array.isArray(ips) ? ips : [];
 
         if (items.length === 0) {
-            container.innerHTML = '<div class="empty-state">Активных блокировок нет</div>';
+            container.innerHTML = `<div class="empty-state">${escapeHtml(emptyText)}</div>`;
         } else {
             items.forEach((item) => {
                 const blockedUntilText = item.blocked_until ? formatDateTime(item.blocked_until) : "бессрочно";
@@ -646,6 +696,13 @@
         );
     };
 
+    const setAnalyticsUnavailable = (message) => {
+        renderAnalyticsList("analyticsLogSources", "analyticsLogSourceCount", [], () => "", message);
+        renderAnalyticsList("analyticsSeverity", "analyticsSeverityCount", [], () => "", message);
+        renderAnalyticsList("analyticsTopIps", "analyticsIpsCount", [], () => "", message);
+        renderAnalyticsList("analyticsTopUsers", "analyticsUsersCount", [], () => "", message);
+    };
+
     const initAttackMap = () => {
         const mapElement = byId("attackMap");
         if (!mapElement || !window.L || attackMap) return;
@@ -746,6 +803,7 @@
             }
         } catch (error) {
             console.error("Ошибка загрузки статистики:", error);
+            setText("streamStatusValue", "нет данных");
         }
     };
 
@@ -758,6 +816,8 @@
             }
         } catch (error) {
             console.error("Ошибка загрузки событий:", error);
+            recentAttempts = [];
+            setRecentAttemptsUnavailable("История событий временно недоступна. Ожидаю следующий цикл обновления.");
         }
     };
 
@@ -770,6 +830,8 @@
             }
         } catch (error) {
             console.error("Ошибка загрузки блокировок:", error);
+            blockedIps = [];
+            renderBlockedIps([], "Статус блокировок временно недоступен.");
         }
     };
 
@@ -781,6 +843,7 @@
             }
         } catch (error) {
             console.error("Ошибка загрузки аналитической сводки:", error);
+            setAnalyticsUnavailable("Аналитическая сводка временно недоступна.");
         }
     };
 
@@ -847,9 +910,13 @@
             const data = await fetchJson("/api/chart_data");
             if (data.success) {
                 updateChartValues(data.data);
+                const hasAttackTypes = Array.isArray(data.data?.attack_types) && data.data.attack_types.some((item) => Number(item.count) > 0);
+                const totalCount = Number(data.data?.total?.total ?? 0);
+                setChartStateMessage(hasAttackTypes || totalCount > 0 ? "" : "Для диаграммы пока не накопилось данных.");
             }
         } catch (error) {
             console.error("Ошибка загрузки диаграммы:", error);
+            setChartStateMessage("Диаграмма временно недоступна. Ожидаю следующий цикл обновления.");
         }
     };
 
@@ -862,6 +929,7 @@
             }
         } catch (error) {
             console.error("Ошибка загрузки карты:", error);
+            setMapEmptyState(true, "Карта временно недоступна. Попробуй обновить данные позже.");
         }
     };
 

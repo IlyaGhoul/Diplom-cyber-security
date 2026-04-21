@@ -869,7 +869,8 @@
 
         .map-empty-state,
         .empty-state,
-        .last-update {
+        .last-update,
+        .chart-state-message {
             color: var(--muted);
             text-align: center;
         }
@@ -877,6 +878,11 @@
         .map-empty-state {
             margin-top: 14px;
             font-size: 0.95rem;
+        }
+
+        .chart-state-message {
+            margin-top: 14px;
+            font-size: 0.92rem;
         }
 
         .empty-state {
@@ -1221,6 +1227,7 @@
                     <div class="chart-info-value total-value" id="chartTotal">0</div>
                 </div>
             </div>
+            <div class="chart-state-message" id="chartStateMessage"></div>
         </div>
 
         <div class="analytics-grid">
