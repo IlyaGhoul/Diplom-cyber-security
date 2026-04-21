@@ -98,11 +98,51 @@
             margin-top: 18px;
         }
 
+        .header-actions a,
+        .header-actions button {
+            flex: 1 1 220px;
+        }
+
         .monitor-context {
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
             gap: 12px;
             margin-top: 20px;
+        }
+
+        .monitor-jump-nav {
+            display: none;
+            gap: 10px;
+            margin-top: 18px;
+            padding-bottom: 4px;
+            overflow-x: auto;
+        }
+
+        .jump-chip {
+            flex: 0 0 auto;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 40px;
+            padding: 0 14px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            color: #dbeafe;
+            font-size: 0.84rem;
+            font-weight: 700;
+        }
+
+        .mobile-panel-note {
+            display: none;
+            margin-top: 14px;
+            padding: 14px 16px;
+            border-radius: 16px;
+            background: rgba(15, 23, 42, 0.62);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            color: var(--muted);
+            line-height: 1.55;
+            font-size: 0.9rem;
         }
 
         .monitor-context-item {
@@ -906,6 +946,14 @@
                 grid-template-columns: 1fr;
             }
 
+            .attempts-side-column {
+                order: 1;
+            }
+
+            .panel-recent {
+                order: 2;
+            }
+
             .panel-recent,
             .panel-side {
                 min-height: 460px;
@@ -915,6 +963,14 @@
         @media (max-width: 840px) {
             body {
                 padding: 18px;
+            }
+
+            .monitor-jump-nav {
+                display: flex;
+            }
+
+            .mobile-panel-note {
+                display: block;
             }
 
             .stats-grid,
@@ -946,8 +1002,8 @@
             }
 
             #attackMap {
-                min-height: 420px;
-                height: 58vh;
+                min-height: 340px;
+                height: 48vh;
             }
         }
 
@@ -964,6 +1020,16 @@
                 position: static;
                 margin-bottom: 16px;
                 display: inline-block;
+            }
+
+            .header-actions a,
+            .header-actions button {
+                flex-basis: 100%;
+            }
+
+            .panel-recent,
+            .panel-side {
+                min-height: auto;
             }
         }
     </style>
@@ -1024,12 +1090,24 @@
                     <span class="monitor-context-copy">Сейчас — верхние индикаторы и лента событий, за период — статистика и карта, история — последние записи по страницам.</span>
                 </div>
             </div>
+
+            <div class="monitor-jump-nav" aria-label="Быстрые переходы по панели">
+                <a class="jump-chip" href="#realtimeNow">Сейчас</a>
+                <a class="jump-chip" href="#liveStream">Поток</a>
+                <a class="jump-chip" href="#historyDetails">История</a>
+                <a class="jump-chip" href="#analyticsPeriod">Аналитика</a>
+                <a class="jump-chip" href="#geoMap">Карта</a>
+            </div>
+
+            <div class="mobile-panel-note">
+                На мобильном экране сначала смотри блок «Что происходит сейчас», затем поток событий и только после этого переходи к истории, аналитике и карте.
+            </div>
         </div>
 
         <div class="connection-status disconnected" id="wsStatus">Подключение...</div>
         <div id="errorContainer"></div>
 
-        <div class="chart-section">
+        <div class="chart-section" id="realtimeNow">
             <div class="section-header">
                 <h2>Что происходит сейчас</h2>
                 <p>Верхний блок отвечает на главный вопрос панели: есть ли поток событий, сколько новых инцидентов видно сейчас и требуется ли немедленное внимание.</p>
@@ -1064,7 +1142,7 @@
             </div>
         </div>
 
-        <div class="chart-section">
+        <div class="chart-section" id="analyticsPeriod">
             <div class="section-header">
                 <h2>Контекст за период</h2>
                 <p>Эти показатели помогают читать накопленную картину по потоку данных: объем событий, источники активности, пользователей и интервалы наблюдения.</p>
@@ -1172,7 +1250,7 @@
             </div>
         </div>
 
-        <div class="map-section">
+        <div class="map-section" id="geoMap">
             <div class="section-header">
                 <h2>География источников за период</h2>
                 <p>Карта показывает накопленную географию источников активности. Если точные координаты недоступны, маркеры переходят к центру страны.</p>
@@ -1187,7 +1265,7 @@
             </div>
         </div>
 
-        <div class="section-header section-divider">
+        <div class="section-header section-divider" id="historyDetails">
             <h2>История и детализация</h2>
             <p>Нижний блок разводит историю событий, текущий поток в реальном времени и реакцию системы на инциденты, чтобы время внутри панели не смешивалось.</p>
         </div>
@@ -1216,7 +1294,7 @@
             </div>
 
             <div class="attempts-side-column">
-                <div class="panel panel-side">
+                <div class="panel panel-side" id="liveStream">
                     <div class="panel-header">
                         <div class="panel-title-wrap">
                             <div class="panel-title">Сейчас: поток в реальном времени</div>

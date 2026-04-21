@@ -1049,6 +1049,19 @@ select {
         flex-direction: column;
     }
 
+    .hero-actions,
+    .detail-topbar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .hero-actions .button,
+    .hero-actions .ghost-button,
+    .hero-actions .status-pill,
+    .detail-topbar .status-pill {
+        width: 100%;
+    }
+
     .stats-grid,
     .pulse-grid,
     .support-grid,
