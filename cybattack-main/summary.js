@@ -4,19 +4,6 @@
         : `${location.protocol}//${location.host}`;
 
     const byId = (id) => document.getElementById(id);
-    const numberFormat = new Intl.NumberFormat("ru-RU");
-
-    const metricBindings = {
-        total_attempts: "cardTotalAttempts",
-        successful: "cardSuccessfulAttempts",
-        failed: "cardFailedAttempts",
-        high_severity: "cardHighSeverity",
-        unique_users: "cardUniqueUsers",
-        unique_ips: "cardUniqueIps",
-        log_sources: "cardLogSources",
-        last_hour: "cardLastHour",
-        last_10_min: "cardLastTenMinutes",
-    };
 
     const setText = (id, value) => {
         const element = byId(id);
@@ -25,47 +12,26 @@
         }
     };
 
-    const formatNumber = (value) => numberFormat.format(Number(value || 0));
-
     const setStatus = (state, text) => {
         const badge = byId("apiStatus");
         if (!badge) {
             return;
         }
 
-        badge.className = `status-pill ${state}`;
+        badge.className = `status-pill ${state}`.trim();
         badge.textContent = text;
     };
 
     const buildSummaryHint = (stats) => {
         if ((stats.high_severity ?? 0) > 0) {
-            return "Зафиксированы события повышенного риска. Начни с раздела «Высокая критичность», там собран сфокусированный разбор.";
+            return "Есть события повышенного риска. Основная рабочая зона для проверки находится в monitor.";
         }
 
-        if ((stats.failed ?? 0) > (stats.successful ?? 0)) {
-            return "Сейчас ошибок авторизации больше, чем успешных входов. Удобнее всего проверить страницы «Неудачные события» и «Уникальные IP».";
+        if ((stats.last_10_min ?? 0) > 0) {
+            return "Поток активен. Monitor покажет текущие события, а аналитика поможет разобрать источник.";
         }
 
-        if ((stats.log_sources ?? 0) > 1) {
-            return "Данные приходят из нескольких источников. Для спокойной проверки открой раздел «Источники журналов».";
-        }
-
-        return "Обзор системы показывает основные показатели. Для подробного просмотра открой нужный аналитический раздел.";
-    };
-
-    const updateStats = (stats) => {
-        Object.entries(metricBindings).forEach(([metric, elementId]) => {
-            setText(elementId, formatNumber(stats[metric]));
-        });
-
-        setText("heroUniqueUsers", formatNumber(stats.unique_users));
-        setText("heroLastTenMinutes", formatNumber(stats.last_10_min));
-        setText("heroHighSeverity", formatNumber(stats.high_severity));
-        setText("summaryHint", buildSummaryHint(stats));
-
-        const lastUpdate = new Date().toLocaleString("ru-RU");
-        setText("lastUpdate", lastUpdate);
-        setText("heroLastUpdate", lastUpdate);
+        return "Backend доступен. Главная страница остается обзором, а основная работа выполняется в monitor.";
     };
 
     const fetchJson = async (path) => {
@@ -79,26 +45,23 @@
     const loadSummary = async () => {
         try {
             const payload = await fetchJson("/api/stats");
-            if (payload.success) {
-                updateStats(payload.data || {});
-                setStatus("online", "Сервер данных доступен");
-            } else {
-                setStatus("offline", "Сервер данных вернул ошибку");
+            if (!payload.success) {
+                throw new Error("API returned success=false");
             }
+
+            setStatus("online", "Backend доступен");
+            setText("summaryHint", buildSummaryHint(payload.data || {}));
+            setText("lastUpdate", new Date().toLocaleString("ru-RU"));
         } catch (error) {
             console.error("Ошибка загрузки сводки:", error);
-            setStatus("offline", "Сервер данных недоступен");
-            setText("summaryHint", "Не удалось обновить данные. При необходимости открой оперативную панель и проверь состояние backend.");
+            setStatus("offline", "Backend недоступен");
+            setText("summaryHint", "Главная работает как обзор. Для полной проверки нужно восстановить доступ к backend и monitor.");
         }
     };
 
     window.addEventListener("load", () => {
         setStatus("", "Проверяю соединение...");
         loadSummary();
-        const refreshButton = byId("refreshButton");
-        if (refreshButton) {
-            refreshButton.addEventListener("click", loadSummary);
-        }
         setInterval(loadSummary, 15000);
     });
 })();
