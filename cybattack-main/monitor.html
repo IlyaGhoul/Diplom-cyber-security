@@ -980,7 +980,7 @@
             <h1>Мониторинг событий безопасности в реальном времени</h1>
             <p>
                 События аутентификации и подозрительная активность поступают из API и журналов событий,
-                классифицируются на backend, сохраняются в SQLite и передаются на дашборд через WebSocket.
+                классифицируются на backend, сохраняются в SQLite и передаются в оперативную панель через WebSocket.
             </p>
 
             <div class="header-actions">
@@ -997,11 +997,11 @@
                 </div>
                 <div class="monitor-context-item">
                     <span class="monitor-context-label">Что обновляется в реальном времени</span>
-                    <span class="monitor-context-copy">Live-лента и статус потока обновляются через WebSocket сразу после поступления новых записей.</span>
+                    <span class="monitor-context-copy">Лента событий и статус потока обновляются через WebSocket сразу после поступления новых записей.</span>
                 </div>
                 <div class="monitor-context-item">
                     <span class="monitor-context-label">Как читать время</span>
-                    <span class="monitor-context-copy">Сейчас — верхние индикаторы и live-лента, за период — статистика и карта, история — последние записи по страницам.</span>
+                    <span class="monitor-context-copy">Сейчас — верхние индикаторы и лента событий, за период — статистика и карта, история — последние записи по страницам.</span>
                 </div>
             </div>
         </div>
@@ -1169,7 +1169,7 @@
 
         <div class="section-header section-divider">
             <h2>История и детализация</h2>
-            <p>Нижний блок разводит историю событий, текущий realtime-поток и реакцию системы на инциденты, чтобы время внутри панели не смешивалось.</p>
+            <p>Нижний блок разводит историю событий, текущий поток в реальном времени и реакцию системы на инциденты, чтобы время внутри панели не смешивалось.</p>
         </div>
 
         <div class="attempts-section">
@@ -1177,7 +1177,7 @@
                 <div class="panel-header">
                     <div class="panel-title-wrap">
                         <div class="panel-title">История событий</div>
-                        <div class="panel-caption">Хронологическая лента последних записей с разбивкой по страницам. Это исторический срез, а не live-поток текущей секунды.</div>
+                        <div class="panel-caption">Хронологическая лента последних записей с разбивкой по страницам. Это исторический срез, а не поток текущей секунды.</div>
                     </div>
                     <div class="panel-count" id="recentAttemptsCount">0</div>
                 </div>
