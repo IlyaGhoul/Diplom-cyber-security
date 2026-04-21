@@ -225,10 +225,93 @@
             : [emptyItem(fallbackTitle, fallbackText)]
     );
 
+    const pickTopItem = (items, field = "count") => (
+        Array.isArray(items) && items.length > 0
+            ? [...items].sort((left, right) => Number(right?.[field] ?? 0) - Number(left?.[field] ?? 0))[0]
+            : null
+    );
+
+    const buildInsights = (metricKey, data) => {
+        const topAttackType = pickTopItem(data.chart?.attack_types, "count");
+        const topSource = pickTopItem(data.analytics?.log_sources, "count");
+        const topIp = pickTopItem(data.analytics?.top_attacker_ips, "failed_events");
+        const topAccount = pickTopItem(data.analytics?.top_targeted_accounts, "total_events");
+
+        const insight = (label, value) => ({
+            label,
+            value: value || "нет данных",
+        });
+
+        const topAttackLabel = topAttackType
+            ? (topAttackType.label || formatAttackTypeLabel(topAttackType.key))
+            : null;
+        const topSourceLabel = topSource ? formatLogSource(topSource.source) : null;
+        const topIpLabel = topIp ? topIp.ip_address : null;
+        const topAccountLabel = topAccount ? topAccount.username : null;
+
+        switch (metricKey) {
+        case "successful":
+            return [
+                insight("Главный вывод", `${formatNumber(data.stats.successful)} успешных входов в текущей выборке`),
+                insight("Чаще всего фигурирует", topAccountLabel),
+                insight("Источник данных", topSourceLabel),
+            ];
+        case "failed":
+            return [
+                insight("Главный вывод", `${formatNumber(data.stats.failed)} неудачных событий требуют внимания`),
+                insight("Наиболее активный IP", topIpLabel),
+                insight("Высокий риск", `${formatNumber(data.stats.high_severity)} событий высокого риска`),
+            ];
+        case "high_severity":
+            return [
+                insight("Главный вывод", `${formatNumber(data.stats.high_severity)} событий классифицированы как high или critical`),
+                insight("Риск чаще всего связан с", topAttackLabel),
+                insight("Подозрительный источник", topIpLabel),
+            ];
+        case "unique_users":
+            return [
+                insight("Главный вывод", `${formatNumber(data.stats.unique_users)} учетных записей попали в поток данных`),
+                insight("Чаще всего фигурирует", topAccountLabel),
+                insight("Наиболее активный журнал", topSourceLabel),
+            ];
+        case "unique_ips":
+            return [
+                insight("Главный вывод", `${formatNumber(data.stats.unique_ips)} IP-источников зафиксировано в выборке`),
+                insight("Наиболее активный IP", topIpLabel),
+                insight("Связанный риск", `${formatNumber(data.stats.high_severity)} событий высокого риска`),
+            ];
+        case "log_sources":
+            return [
+                insight("Главный вывод", `${formatNumber(data.stats.log_sources)} источников журналов участвуют в текущей картине`),
+                insight("Доминирующий журнал", topSourceLabel),
+                insight("Частый тип события", topAttackLabel),
+            ];
+        case "last_hour":
+            return [
+                insight("Главный вывод", `${formatNumber(data.stats.last_hour)} событий попали в окно последнего часа`),
+                insight("Самый свежий фокус", `${formatNumber(data.stats.last_10_min)} событий за последние 10 минут`),
+                insight("Связанная реакция", `${formatNumber((data.blockedIps || []).length)} активных блокировок`),
+            ];
+        case "last_10_min":
+            return [
+                insight("Главный вывод", `${formatNumber(data.stats.last_10_min)} событий попали в короткое realtime-окно`),
+                insight("Наиболее активный IP", topIpLabel),
+                insight("Защитная реакция", `${formatNumber((data.blockedIps || []).length)} активных блокировок`),
+            ];
+        case "total_attempts":
+        default:
+            return [
+                insight("Главный вывод", `${formatNumber(data.stats.total_attempts)} событий участвуют в общем потоке`),
+                insight("Доминирующий тип", topAttackLabel),
+                insight("Наиболее активный журнал", topSourceLabel),
+            ];
+        }
+    };
+
     const metricDefinitions = {
         total_attempts: {
             eyebrow: "Раздел / Все события",
-            title: "Общий поток событий безопасности",
+            title: "Как выглядит общий поток событий безопасности?",
             description: "Страница собирает свежие записи из базы и показывает, как распределяются события по типам атак.",
             value: (data) => data.stats.total_attempts,
             caption: "Всего записей сейчас находится в базе мониторинга.",
@@ -260,7 +343,7 @@
         },
         successful: {
             eyebrow: "Раздел / Успешные входы",
-            title: "Успешные события аутентификации",
+            title: "Какие успешные входы доминируют в текущей выборке?",
             description: "Здесь собраны успешные входы и связанные учетные записи, чтобы можно было быстро проверить легитимность доступа.",
             value: (data) => data.stats.successful,
             caption: "Количество успешных событий в текущем наборе данных.",
@@ -295,7 +378,7 @@
         },
         failed: {
             eyebrow: "Раздел / Неудачные события",
-            title: "Ошибки авторизации и инциденты",
+            title: "Где сосредоточены ошибки авторизации и инциденты?",
             description: "Эта страница выделяет неуспешные входы и показывает IP-источники, с которыми стоит работать в первую очередь.",
             value: (data) => data.stats.failed,
             caption: "Количество неудачных и подозрительных событий.",
@@ -327,7 +410,7 @@
         },
         high_severity: {
             eyebrow: "Раздел / Высокая критичность",
-            title: "События повышенного риска",
+            title: "Где проявляются события повышенного риска?",
             description: "Эта страница оставляет только критичные и высокорисковые записи, чтобы разбирать инциденты без шума.",
             value: (data) => data.stats.high_severity,
             caption: "Сколько событий backend классифицировал как high или critical.",
@@ -365,7 +448,7 @@
         },
         unique_users: {
             eyebrow: "Раздел / Учетные записи",
-            title: "Уникальные учетные записи",
+            title: "Какие учетные записи фигурируют чаще всего?",
             description: "Страница показывает, какие аккаунты чаще попадают в поток событий и как по ним распределяются попытки доступа.",
             value: (data) => data.stats.unique_users,
             caption: "Сколько разных учетных записей встречается в наборе данных.",
@@ -400,7 +483,7 @@
         },
         unique_ips: {
             eyebrow: "Раздел / IP-источники",
-            title: "Уникальные IP-адреса",
+            title: "Откуда идет активность по IP-источникам?",
             description: "Здесь собраны IP-источники и связанные события, чтобы быстро понять, откуда именно приходит активность.",
             value: (data) => data.stats.unique_ips,
             caption: "Количество уникальных адресов в потоке событий.",
@@ -435,7 +518,7 @@
         },
         log_sources: {
             eyebrow: "Раздел / Источники журналов",
-            title: "Активные источники журналов",
+            title: "Какие журналы сейчас формируют картину?",
             description: "Показывает, какие каналы журналирования сейчас дают данные и как выглядит поток с их стороны.",
             value: (data) => data.stats.log_sources,
             caption: "Количество различных источников логов в текущих данных backend.",
@@ -470,7 +553,7 @@
         },
         last_hour: {
             eyebrow: "Раздел / Последний час",
-            title: "События за последний час",
+            title: "Что происходило за последний час?",
             description: "Концентрация только на самой свежей активности, чтобы не просматривать весь массив данных вручную.",
             value: (data) => data.stats.last_hour,
             caption: "Количество событий за последние 60 минут.",
@@ -505,7 +588,7 @@
         },
         last_10_min: {
             eyebrow: "Раздел / Последние 10 минут",
-            title: "События за последние 10 минут",
+            title: "Что происходит в последние 10 минут?",
             description: "Самый компактный оперативный режим: только текущий короткий интервал и связанные защитные реакции.",
             value: (data) => data.stats.last_10_min,
             caption: "Количество событий, попавших в окно последних десяти минут.",
@@ -552,6 +635,20 @@
             <div class="support-card">
                 <span class="support-label">${escapeHtml(item.label)}</span>
                 <span class="support-value">${escapeHtml(formatNumber(item.value))}</span>
+            </div>
+        `).join("");
+    };
+
+    const renderInsights = (items) => {
+        const container = byId("insightGrid");
+        if (!container) {
+            return;
+        }
+
+        container.innerHTML = items.map((item) => `
+            <div class="insight-card">
+                <span class="insight-label">${escapeHtml(item.label)}</span>
+                <span class="insight-value">${escapeHtml(item.value)}</span>
             </div>
         `).join("");
     };
@@ -628,6 +725,7 @@
         setText("metricNote", config.note);
 
         renderSupportGrid(config.support(data));
+        renderInsights(buildInsights(currentMetric, data));
         renderList("primaryList", primary.items);
         renderList("secondaryList", secondary.items);
         document.title = `${config.title} — Cyber Vis`;
