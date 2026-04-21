@@ -8,25 +8,43 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
-    <title>Cyber Vis — Система визуализации кибератак</title>
+    <title>Cyber Vis — Обзор системы</title>
     <link rel="stylesheet" href="styles.css">
 </head>
 <body>
     <div class="page-shell summary-layout">
+        <nav class="site-nav" aria-label="Основная навигация">
+            <a class="site-nav-link active" href="index.html">Обзор системы</a>
+            <a class="site-nav-link" href="monitor.html">Оперативная панель</a>
+            <a class="site-nav-link" href="analytics.html">Аналитика</a>
+            <a class="site-nav-link" href="system.html">Как работает система</a>
+            <a class="site-nav-link" href="project.html">О проекте</a>
+        </nav>
+
+        <div class="page-status">
+            <div class="page-status-badge">Статус страницы: обзор системы</div>
+            <div class="page-status-copy">
+                Главная страница комплекса объясняет назначение Cyber Vis, показывает основные рабочие режимы
+                и переводит пользователя к мониторингу, аналитике и архитектуре системы.
+            </div>
+        </div>
+
         <section class="hero">
             <article class="hero-copy surface">
-                <div class="eyebrow">Cyber Vis / Аналитическая панель</div>
+                <div class="eyebrow">Cyber Vis / Обзор системы</div>
                 <h1>Система визуализации кибератак в реальном времени</h1>
                 <p>
-                    Веб-интерфейс показывает состояние событий безопасности, результаты анализа журналов,
-                    активные инциденты и ключевые показатели системы мониторинга. Каждый раздел открывается
-                    на отдельной странице и дает сфокусированный аналитический срез по выбранному направлению.
+                    Cyber Vis помогает отслеживать события безопасности на основе журналов событий,
+                    видеть источники активности, замечать критичные состояния и переходить от общего обзора
+                    к рабочему мониторингу и аналитическим разделам.
                 </p>
 
                 <div class="hero-actions">
                     <a class="button primary" href="monitor.html">Открыть оперативную панель</a>
+                    <a class="ghost-button" href="analytics.html">Перейти к аналитике</a>
+                    <a class="ghost-button" href="system.html">Как работает система</a>
                     <button class="ghost-button" id="refreshButton" type="button">Обновить данные</button>
-                    <div class="status-pill" id="apiStatus">Проверяю API...</div>
+                    <div class="status-pill" id="apiStatus">Проверяю соединение...</div>
                 </div>
             </article>
 
@@ -62,147 +80,111 @@
         <section>
             <div class="section-head">
                 <div>
-                    <div class="eyebrow">Основные разделы</div>
-                    <h2>Ключевые разделы системы мониторинга</h2>
+                    <div class="eyebrow">Основные маршруты</div>
+                    <h2>Три основных режима первого уровня</h2>
                 </div>
                 <p>
-                    Каждая плитка открывает отдельный аналитический раздел с профильной информацией
-                    по событиям, инцидентам, учетным записям, IP-источникам и журналам.
+                    На первом касании пользователь выбирает один из трех базовых маршрутов:
+                    рабочий мониторинг, аналитический разбор или архитектурное объяснение системы.
                 </p>
             </div>
-        </section>
 
-        <section class="stats-grid">
-            <a class="stat-card" href="detail.html?metric=total_attempts">
-                <span class="stat-icon">all</span>
-                <span class="stat-value" id="cardTotalAttempts">0</span>
-                <span class="stat-label">Всего событий</span>
-                <p class="stat-description">Свежие записи и структура типов атак без лишних блоков на одном экране.</p>
-                <div class="stat-foot">
-                    <span class="mini-badge">Поток</span>
-                    <span class="stat-action">Открыть раздел</span>
-                </div>
-            </a>
+            <div class="cta-grid">
+                <a class="cta-card" href="monitor.html">
+                    <h3>Оперативная панель</h3>
+                    <p>
+                        Основной рабочий режим системы. Показывает поток событий, карту, ключевые метрики,
+                        блокировки и текущее состояние в реальном времени.
+                    </p>
+                    <span class="stat-action">Открыть рабочий режим</span>
+                </a>
 
-            <a class="stat-card stat-theme-success" href="detail.html?metric=successful">
-                <span class="stat-icon">ok</span>
-                <span class="stat-value" id="cardSuccessfulAttempts">0</span>
-                <span class="stat-label">Успешные входы</span>
-                <p class="stat-description">Фокус только на легитимных событиях аутентификации и связанных аккаунтах.</p>
-                <div class="stat-foot">
-                    <span class="mini-badge">Доступ</span>
-                    <span class="stat-action">Открыть раздел</span>
-                </div>
-            </a>
+                <a class="cta-card" href="analytics.html">
+                    <h3>Аналитика</h3>
+                    <p>
+                        Раздел для углубленного анализа источников активности, структуры событий,
+                        инцидентов, временных интервалов и связанных состояний.
+                    </p>
+                    <span class="stat-action">Открыть аналитические разделы</span>
+                </a>
 
-            <a class="stat-card stat-theme-danger" href="detail.html?metric=failed">
-                <span class="stat-icon">err</span>
-                <span class="stat-value" id="cardFailedAttempts">0</span>
-                <span class="stat-label">Неудачные события</span>
-                <p class="stat-description">Ошибки авторизации, подозрительные записи и самые активные IP в одном месте.</p>
-                <div class="stat-foot">
-                    <span class="mini-badge">Инциденты</span>
-                    <span class="stat-action">Открыть раздел</span>
-                </div>
-            </a>
-
-            <a class="stat-card stat-theme-warning" href="detail.html?metric=high_severity">
-                <span class="stat-icon">risk</span>
-                <span class="stat-value" id="cardHighSeverity">0</span>
-                <span class="stat-label">Высокая критичность</span>
-                <p class="stat-description">Отдельный экран для событий high и critical, без спокойных и фоновых записей.</p>
-                <div class="stat-foot">
-                    <span class="mini-badge">Приоритет</span>
-                    <span class="stat-action">Открыть раздел</span>
-                </div>
-            </a>
-
-            <a class="stat-card stat-theme-violet" href="detail.html?metric=unique_users">
-                <span class="stat-icon">usr</span>
-                <span class="stat-value" id="cardUniqueUsers">0</span>
-                <span class="stat-label">Учетные записи</span>
-                <p class="stat-description">Разбор по пользователям, чтобы смотреть картину по субъектам доступа, а не по шуму.</p>
-                <div class="stat-foot">
-                    <span class="mini-badge">Аккаунты</span>
-                    <span class="stat-action">Открыть раздел</span>
-                </div>
-            </a>
-
-            <a class="stat-card stat-theme-danger" href="detail.html?metric=unique_ips">
-                <span class="stat-icon">ip</span>
-                <span class="stat-value" id="cardUniqueIps">0</span>
-                <span class="stat-label">Уникальные IP</span>
-                <p class="stat-description">Адреса-источники, подозрительные IP и реальные события, где они встречаются.</p>
-                <div class="stat-foot">
-                    <span class="mini-badge">Источники</span>
-                    <span class="stat-action">Открыть раздел</span>
-                </div>
-            </a>
-
-            <a class="stat-card" href="detail.html?metric=log_sources">
-                <span class="stat-icon">log</span>
-                <span class="stat-value" id="cardLogSources">0</span>
-                <span class="stat-label">Источники журналов</span>
-                <p class="stat-description">Какие каналы поставляют данные и как backend видит распределение логов.</p>
-                <div class="stat-foot">
-                    <span class="mini-badge">Архитектура</span>
-                    <span class="stat-action">Открыть разбор</span>
-                </div>
-            </a>
-
-            <a class="stat-card stat-theme-warning" href="detail.html?metric=last_hour">
-                <span class="stat-icon">1h</span>
-                <span class="stat-value" id="cardLastHour">0</span>
-                <span class="stat-label">Событий за час</span>
-                <p class="stat-description">Отдельный временной интервал для оперативного контроля текущей активности системы.</p>
-                <div class="stat-foot">
-                    <span class="mini-badge">Оперативно</span>
-                    <span class="stat-action">Открыть раздел</span>
-                </div>
-            </a>
-
-            <a class="stat-card stat-theme-warning" href="detail.html?metric=last_10_min">
-                <span class="stat-icon">10m</span>
-                <span class="stat-value" id="cardLastTenMinutes">0</span>
-                <span class="stat-label">Событий за 10 минут</span>
-                <p class="stat-description">Оперативный временной срез для наблюдения за самой свежей волной активности.</p>
-                <div class="stat-foot">
-                    <span class="mini-badge">Realtime</span>
-                    <span class="stat-action">Открыть раздел</span>
-                </div>
-            </a>
+                <a class="cta-card" href="system.html">
+                    <h3>Как работает система</h3>
+                    <p>
+                        Страница с архитектурной логикой: откуда приходят данные, как они обрабатываются,
+                        где хранятся и каким образом попадают в интерфейс.
+                    </p>
+                    <span class="stat-action">Посмотреть архитектуру</span>
+                </a>
+            </div>
         </section>
 
         <section>
             <div class="section-head">
                 <div>
-                    <div class="eyebrow">Сценарии работы</div>
-                    <h2>Быстрый доступ к основным режимам</h2>
+                    <div class="eyebrow">Роли экранов</div>
+                    <h2>Каждая страница решает одну задачу</h2>
                 </div>
                 <p>
-                    Разделы ниже помогают быстро перейти к наиболее востребованным режимам анализа.
+                    Иерархия экранов разделяет обзор, работу с системой, аналитику и проектный контекст,
+                    чтобы пользователь всегда понимал, где он находится и зачем открыт текущий раздел.
+                </p>
+            </div>
+
+            <div class="context-grid">
+                <article class="context-card">
+                    <h3>Обзор системы</h3>
+                    <p>Объясняет, что такое Cyber Vis, для кого он создан и какие рабочие режимы доступны дальше.</p>
+                </article>
+
+                <article class="context-card">
+                    <h3>Оперативная панель</h3>
+                    <p>Показывает текущую ситуацию по событиям безопасности и используется как основной рабочий режим.</p>
+                </article>
+
+                <article class="context-card">
+                    <h3>Аналитика</h3>
+                    <p>Отвечает на конкретные вопросы по данным: откуда идет активность, какие события доминируют и где есть аномалии.</p>
+                </article>
+
+                <article class="context-card">
+                    <h3>Как работает система и о проекте</h3>
+                    <p>Закрепляет доверие к комплексу через архитектуру, источник данных, техническую базу и проектный контекст.</p>
+                </article>
+            </div>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Дополнительные разделы</div>
+                    <h2>Архитектура и проектный контекст</h2>
+                </div>
+                <p>
+                    После знакомства с обзором пользователь может изучить внутреннюю механику комплекса
+                    и сведения о дипломном проекте, не смешивая эти сведения с рабочим мониторингом.
                 </p>
             </div>
 
             <div class="route-grid">
-                <a class="route-card" href="detail.html?metric=failed">
-                    <h3>Проверить инциденты</h3>
-                    <p>Сразу открыть неудачные события и IP-источники, которые стоит разобрать в первую очередь.</p>
+                <a class="route-card" href="system.html">
+                    <h3>Как работает система</h3>
+                    <p>Пайплайн обработки событий, источники данных, стек, архитектура и технические ограничения решения.</p>
                 </a>
 
-                <a class="route-card" href="detail.html?metric=unique_users">
-                    <h3>Разобрать аккаунты</h3>
-                    <p>Посмотреть, какие учетные записи чаще всего фигурируют в потоке и где нужна дополнительная проверка.</p>
+                <a class="route-card" href="project.html">
+                    <h3>О проекте</h3>
+                    <p>Тема диплома, автор, назначение комплекса, сценарий применения и инженерная база разработки.</p>
                 </a>
 
-                <a class="route-card" href="detail.html?metric=log_sources">
-                    <h3>Показать архитектуру</h3>
-                    <p>Сфокусироваться на каналах поступления данных и удобно использовать это в описании проекта.</p>
+                <a class="route-card" href="analytics.html">
+                    <h3>Аналитические разделы</h3>
+                    <p>Навигация по аналитике, которая отвечает на отдельные вопросы пользователя, а не смешивает всё на одном экране.</p>
                 </a>
 
                 <a class="route-card" href="monitor.html">
-                    <h3>Оперативная панель</h3>
-                    <p>Перейти к интерактивной панели со всеми основными компонентами: картой, потоком событий и блокировками.</p>
+                    <h3>Рабочий вход</h3>
+                    <p>Переход в основную рабочую среду, если нужно сразу наблюдать текущую активность и поток событий.</p>
                 </a>
             </div>
         </section>

@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <title>Cyber Vis — О проекте</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="page-shell summary-layout">
+        <nav class="site-nav" aria-label="Основная навигация">
+            <a class="site-nav-link" href="index.html">Обзор системы</a>
+            <a class="site-nav-link" href="monitor.html">Оперативная панель</a>
+            <a class="site-nav-link" href="analytics.html">Аналитика</a>
+            <a class="site-nav-link" href="system.html">Как работает система</a>
+            <a class="site-nav-link active" href="project.html">О проекте</a>
+        </nav>
+
+        <div class="page-status">
+            <div class="page-status-badge">Статус страницы: проектный контекст</div>
+            <div class="page-status-copy">
+                Эта страница закрепляет инженерную и дипломную рамку Cyber Vis: тему разработки,
+                назначение комплекса, технологическую базу и сценарий применения. Она завершает доверительную часть продукта
+                и не дублирует ни мониторинг, ни аналитику.
+            </div>
+        </div>
+
+        <section class="hero">
+            <article class="hero-copy surface">
+                <div class="eyebrow">Cyber Vis / О проекте</div>
+                <h1>Дипломный программный комплекс для визуализации кибератак в реальном времени</h1>
+                <p>
+                    Cyber Vis разработан в рамках темы «Разработка программного комплекса для визуализации кибератак
+                    в реальном времени на основе анализа журналов событий». Проект объединяет backend-обработку,
+                    хранение в SQLite, веб-интерфейс мониторинга и аналитические представления в единую систему.
+                </p>
+
+                <div class="hero-actions">
+                    <a class="button primary" href="monitor.html">Открыть оперативную панель</a>
+                    <a class="ghost-button" href="system.html">Посмотреть архитектуру</a>
+                    <a class="ghost-button" href="analytics.html">Перейти к аналитике</a>
+                </div>
+            </article>
+
+            <aside class="hero-side surface">
+                <div>
+                    <div class="eyebrow">Проект в цифрах</div>
+                    <p class="section-copy">
+                        Смысл этой страницы — показать, что Cyber Vis является не абстрактным сайтом про кибербезопасность,
+                        а конкретным комплексом с понятной задачей, стеком и сценарием применения.
+                    </p>
+                </div>
+
+                <div class="pulse-grid">
+                    <div class="pulse-card">
+                        <span class="pulse-label">Назначение</span>
+                        <span class="pulse-value">realtime monitoring</span>
+                    </div>
+                    <div class="pulse-card">
+                        <span class="pulse-label">Основа</span>
+                        <span class="pulse-value">журналы событий</span>
+                    </div>
+                    <div class="pulse-card">
+                        <span class="pulse-label">Интерфейс</span>
+                        <span class="pulse-value">web + analytics</span>
+                    </div>
+                    <div class="pulse-card">
+                        <span class="pulse-label">Хранилище</span>
+                        <span class="pulse-value">SQLite</span>
+                    </div>
+                </div>
+            </aside>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Паспорт проекта</div>
+                    <h2>Ключевые сведения о комплексе</h2>
+                </div>
+                <p>
+                    Этот блок формирует проектный контекст и показывает, в какой инженерной рамке создан Cyber Vis.
+                </p>
+            </div>
+
+            <div class="info-grid">
+                <article class="info-card">
+                    <h3>Тема диплома</h3>
+                    <p>Разработка программного комплекса для визуализации кибератак в реальном времени на основе анализа журналов событий.</p>
+                </article>
+
+                <article class="info-card">
+                    <h3>Назначение комплекса</h3>
+                    <p>Наглядное отображение событий безопасности, первичный анализ инцидентов и демонстрация связи между логами, backend и интерфейсом.</p>
+                </article>
+
+                <article class="info-card">
+                    <h3>Технологическая база</h3>
+                    <p>GitHub Pages для фронтенда, FastAPI и SQLite для backend-части, Caddy для HTTPS и WebSocket-доставки данных.</p>
+                </article>
+
+                <article class="info-card">
+                    <h3>Сценарий применения</h3>
+                    <p>Учебная, тестовая и демонстрационная среда, в которой важно отслеживать поток событий и показывать его структуру на экране.</p>
+                </article>
+            </div>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Что уже реализовано</div>
+                    <h2>Проект объединяет несколько рабочих слоев</h2>
+                </div>
+                <p>
+                    Cyber Vis уже включает не только интерфейс, но и механизм сбора, хранения, публикации и визуализации данных.
+                </p>
+            </div>
+
+            <div class="feature-grid">
+                <article class="feature-card">
+                    <div class="feature-tag">Сбор</div>
+                    <h3>Прием событий</h3>
+                    <p>Backend получает записи аутентификации и журналы событий, включая демонстрационные сценарии и импорт логов.</p>
+                </article>
+
+                <article class="feature-card">
+                    <div class="feature-tag">Обработка</div>
+                    <h3>Нормализация и классификация</h3>
+                    <p>Система выделяет тип события, уровень риска, источник данных, IP-адрес, пользователя и временной контекст.</p>
+                </article>
+
+                <article class="feature-card">
+                    <div class="feature-tag">Хранение</div>
+                    <h3>SQLite и агрегаты</h3>
+                    <p>Данные сохраняются в SQLite и используются для построения статистики, аналитики, карты и связанных представлений.</p>
+                </article>
+
+                <article class="feature-card">
+                    <div class="feature-tag">Визуализация</div>
+                    <h3>Панель и аналитика</h3>
+                    <p>Веб-интерфейс отображает realtime-состояние, ключевые метрики, карту, блокировки и вопросно-ориентированные аналитические разделы.</p>
+                </article>
+            </div>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Архитектурная схема</div>
+                    <h2>Как связаны клиент, backend и данные</h2>
+                </div>
+                <p>
+                    Упрощенная схема фиксирует роли основных компонентов и снимает ощущение, что сайт существует сам по себе.
+                </p>
+            </div>
+
+            <div class="diagram">
+                <div class="diagram-node">GitHub Pages<br>обзор и вход в режимы</div>
+                <div class="diagram-arrow">→</div>
+                <div class="diagram-node">Caddy + HTTPS / WSS<br>единая точка публикации API</div>
+                <div class="diagram-arrow">→</div>
+                <div class="diagram-node">FastAPI + SQLite<br>обработка, хранение и realtime-обновления</div>
+            </div>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Практическая ценность</div>
+                    <h2>Зачем нужен этот комплекс</h2>
+                </div>
+                <p>
+                    Cyber Vis полезен не только как дипломная демонстрация, но и как понятная модель,
+                    показывающая путь от событий безопасности к визуальному интерфейсу анализа.
+                </p>
+            </div>
+
+            <div class="question-grid">
+                <article class="question-card">
+                    <h3>Демонстрация в реальном времени</h3>
+                    <p>Комплекс показывает, как входящие события сразу отражаются на панели мониторинга и в аналитике.</p>
+                    <span class="stat-action">Realtime-режим как основной сценарий</span>
+                </article>
+
+                <article class="question-card">
+                    <h3>Связь темы с реализацией</h3>
+                    <p>Проект напрямую закрывает цепочку «журналы событий → анализ → SQLite → визуализация кибератак».</p>
+                    <span class="stat-action">Тема диплома подкреплена архитектурой</span>
+                </article>
+
+                <article class="question-card">
+                    <h3>Понятная демонстрация комиссии</h3>
+                    <p>Обзор, архитектура, аналитика и рабочая панель разведены по ролям, поэтому логику системы легче объяснить на защите.</p>
+                    <span class="stat-action">Снижение путаницы между экранами</span>
+                </article>
+
+                <article class="question-card">
+                    <h3>Учебная и тестовая среда</h3>
+                    <p>Комплекс можно использовать для демонстрации потока событий, базовой аналитики и реакции на инциденты в контролируемой среде.</p>
+                    <span class="stat-action">Практический сценарий применения</span>
+                </article>
+            </div>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Переходы</div>
+                    <h2>Что открыть дальше</h2>
+                </div>
+                <p>
+                    После знакомства с проектной рамкой пользователь может перейти либо к архитектурному устройству,
+                    либо сразу к рабочему режиму, не теряя контекста того, что именно демонстрирует система.
+                </p>
+            </div>
+
+            <div class="cta-grid">
+                <a class="cta-card" href="system.html">
+                    <h3>Как работает система</h3>
+                    <p>Подробно посмотреть пайплайн обработки данных, источник событий, роль SQLite и способ доставки информации в интерфейс.</p>
+                    <span class="stat-action">Открыть архитектуру</span>
+                </a>
+
+                <a class="cta-card" href="monitor.html">
+                    <h3>Оперативная панель</h3>
+                    <p>Перейти в основной рабочий режим и увидеть текущую ситуацию по событиям, карте и блокировкам в реальном времени.</p>
+                    <span class="stat-action">Открыть мониторинг</span>
+                </a>
+
+                <a class="cta-card" href="analytics.html">
+                    <h3>Аналитические разделы</h3>
+                    <p>Открыть вопросно-ориентированные страницы и посмотреть, как система помогает интерпретировать поток событий.</p>
+                    <span class="stat-action">Открыть аналитику</span>
+                </a>
+            </div>
+        </section>
+    </div>
+</body>
+</html>

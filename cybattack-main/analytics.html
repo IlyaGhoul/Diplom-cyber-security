@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <title>Cyber Vis — Аналитика</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="page-shell summary-layout">
+        <nav class="site-nav" aria-label="Основная навигация">
+            <a class="site-nav-link" href="index.html">Обзор системы</a>
+            <a class="site-nav-link" href="monitor.html">Оперативная панель</a>
+            <a class="site-nav-link active" href="analytics.html">Аналитика</a>
+            <a class="site-nav-link" href="system.html">Как работает система</a>
+            <a class="site-nav-link" href="project.html">О проекте</a>
+        </nav>
+
+        <div class="page-status">
+            <div class="page-status-badge">Статус страницы: аналитика</div>
+            <div class="page-status-copy">
+                Аналитический раздел отвечает на конкретные вопросы по данным и не смешивает обзор продукта
+                с рабочим realtime-мониторингом. Здесь пользователь выбирает нужный ракурс анализа,
+                а затем переходит в соответствующий аналитический экран.
+            </div>
+        </div>
+
+        <section class="hero">
+            <article class="hero-copy surface">
+                <div class="eyebrow">Cyber Vis / Аналитика</div>
+                <h1>Раздел для ответа на вопросы по инцидентам, источникам и динамике событий</h1>
+                <p>
+                    Аналитика Cyber Vis помогает быстро понять, откуда идет активность, какие события доминируют,
+                    где появляются признаки повышенного риска и как меняется ситуация по времени. Каждый маршрут ниже
+                    ведет в отдельный фокусный экран, а не в еще одну перегруженную страницу.
+                </p>
+
+                <div class="hero-actions">
+                    <a class="button primary" href="monitor.html">Открыть оперативную панель</a>
+                    <a class="ghost-button" href="system.html">Как работает система</a>
+                    <a class="ghost-button" href="project.html">О проекте</a>
+                </div>
+            </article>
+
+            <aside class="hero-side surface">
+                <div>
+                    <div class="eyebrow">Фокус раздела</div>
+                    <p class="section-copy">
+                        Аналитические страницы предназначены для углубленного чтения данных:
+                        они помогают интерпретировать структуру событий, а не только наблюдать текущий поток.
+                    </p>
+                </div>
+
+                <div class="pulse-grid">
+                    <div class="pulse-card">
+                        <span class="pulse-label">Вопрос 1</span>
+                        <span class="pulse-value">Где инциденты</span>
+                    </div>
+                    <div class="pulse-card">
+                        <span class="pulse-label">Вопрос 2</span>
+                        <span class="pulse-value">Откуда активность</span>
+                    </div>
+                    <div class="pulse-card">
+                        <span class="pulse-label">Вопрос 3</span>
+                        <span class="pulse-value">Что происходит сейчас</span>
+                    </div>
+                    <div class="pulse-card">
+                        <span class="pulse-label">Вопрос 4</span>
+                        <span class="pulse-value">Какие журналы влияют</span>
+                    </div>
+                </div>
+            </aside>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Маршруты анализа</div>
+                    <h2>Каждый экран отвечает на один вопрос пользователя</h2>
+                </div>
+                <p>
+                    Вместо одного большого набора графиков аналитика разделена на понятные направления.
+                    Это снижает шум и помогает быстро перейти к нужному смыслу.
+                </p>
+            </div>
+
+            <div class="question-grid">
+                <a class="question-card" href="detail.html?metric=failed">
+                    <h3>Где больше всего инцидентов?</h3>
+                    <p>Фокус на ошибках авторизации, инцидентах и IP-источниках, которые требуют внимания в первую очередь.</p>
+                    <span class="stat-action">Открыть раздел инцидентов</span>
+                </a>
+
+                <a class="question-card" href="detail.html?metric=high_severity">
+                    <h3>Где появляется повышенный риск?</h3>
+                    <p>Отдельный ракурс для событий высокой критичности, чтобы быстро увидеть опасные записи и связанные признаки.</p>
+                    <span class="stat-action">Открыть высокий риск</span>
+                </a>
+
+                <a class="question-card" href="detail.html?metric=unique_ips">
+                    <h3>Откуда идет активность?</h3>
+                    <p>Аналитика по IP-источникам, географии и концентрации неудачных событий по адресам.</p>
+                    <span class="stat-action">Открыть анализ источников</span>
+                </a>
+
+                <a class="question-card" href="detail.html?metric=unique_users">
+                    <h3>Какие учетные записи под ударом?</h3>
+                    <p>Срез по целевым аккаунтам помогает понять, какие пользователи фигурируют в потоке событий чаще других.</p>
+                    <span class="stat-action">Открыть анализ аккаунтов</span>
+                </a>
+
+                <a class="question-card" href="detail.html?metric=last_hour">
+                    <h3>Как менялась активность за последний час?</h3>
+                    <p>Сценарий для короткого ретроспективного анализа без просмотра всей истории записей вручную.</p>
+                    <span class="stat-action">Открыть часовой интервал</span>
+                </a>
+
+                <a class="question-card" href="detail.html?metric=log_sources">
+                    <h3>Какие журналы формируют картину?</h3>
+                    <p>Показывает, какие каналы логирования и источники данных сейчас сильнее всего влияют на интерфейс.</p>
+                    <span class="stat-action">Открыть источники данных</span>
+                </a>
+            </div>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Как читать раздел</div>
+                    <h2>Логика аналитического перехода</h2>
+                </div>
+                <p>
+                    Пользователь сначала формулирует вопрос к данным, затем выбирает нужный аналитический экран,
+                    получает интерпретацию и при необходимости возвращается в рабочую панель.
+                </p>
+            </div>
+
+            <div class="process-grid">
+                <article class="process-card">
+                    <div class="process-index">1</div>
+                    <h3>Сформулировать вопрос</h3>
+                    <p>Например: где всплеск активности, какие источники доминируют или какие записи относятся к повышенному риску.</p>
+                </article>
+
+                <article class="process-card">
+                    <div class="process-index">2</div>
+                    <h3>Открыть фокусный экран</h3>
+                    <p>Аналитический экран показывает один показатель, его контекст и два блока интерпретации без лишних отвлечений.</p>
+                </article>
+
+                <article class="process-card">
+                    <div class="process-index">3</div>
+                    <h3>Считать вывод</h3>
+                    <p>Пользователь видит не только число, но и подборку записей, источников, аккаунтов или блокировок, связанных с ним.</p>
+                </article>
+
+                <article class="process-card">
+                    <div class="process-index">4</div>
+                    <h3>Вернуться в рабочий режим</h3>
+                    <p>После интерпретации результата можно сразу перейти обратно в оперативную панель и наблюдать ситуацию дальше.</p>
+                </article>
+            </div>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Связанные разделы</div>
+                    <h2>Переходы без конкурирующих маршрутов</h2>
+                </div>
+                <p>
+                    Аналитика встроена в общую иерархию продукта: обзор объясняет систему, оперативная панель показывает ситуацию сейчас,
+                    а архитектурный раздел закрепляет доверие к источнику данных и механике обработки.
+                </p>
+            </div>
+
+            <div class="cta-grid">
+                <a class="cta-card" href="index.html">
+                    <h3>К обзору системы</h3>
+                    <p>Вернуться к главной странице комплекса, где собраны роль продукта, ценность и основные маршруты первого уровня.</p>
+                    <span class="stat-action">Открыть обзор</span>
+                </a>
+
+                <a class="cta-card" href="monitor.html">
+                    <h3>К оперативной панели</h3>
+                    <p>Перейти в основной рабочий режим и наблюдать поток событий, карту, блокировки и ключевые показатели в реальном времени.</p>
+                    <span class="stat-action">Открыть панель</span>
+                </a>
+
+                <a class="cta-card" href="system.html">
+                    <h3>К архитектуре системы</h3>
+                    <p>Посмотреть, откуда берутся данные, как они проходят через backend и каким образом попадают в веб-интерфейс.</p>
+                    <span class="stat-action">Открыть архитектуру</span>
+                </a>
+            </div>
+        </section>
+    </div>
+</body>
+</html>

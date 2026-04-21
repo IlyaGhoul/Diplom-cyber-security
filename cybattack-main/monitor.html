@@ -9,6 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <title>Мониторинг событий безопасности Cyber Vis</title>
+    <link rel="stylesheet" href="styles.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -49,33 +50,6 @@
             margin: 0 auto;
         }
 
-        .top-nav {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin-bottom: 18px;
-        }
-
-        .top-nav a {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 42px;
-            padding: 0 16px;
-            border-radius: 999px;
-            border: 1px solid rgba(148, 163, 184, 0.18);
-            background: rgba(15, 23, 42, 0.72);
-            color: #e5eefb;
-            font-size: 0.92rem;
-            font-weight: 700;
-            text-decoration: none;
-        }
-
-        .top-nav a:hover {
-            border-color: rgba(56, 189, 248, 0.3);
-            background: rgba(56, 189, 248, 0.12);
-        }
-
         .header,
         .panel,
         .chart-section,
@@ -103,6 +77,13 @@
             color: var(--muted);
             font-size: 1.02rem;
             max-width: 900px;
+        }
+
+        .header-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 18px;
         }
 
         .connection-status {
@@ -894,18 +875,38 @@
     </style>
 </head>
 <body>
-    <div class="container">
-        <div class="top-nav">
-            <a href="index.html">На главную</a>
-            <a href="detail.html?metric=high_severity">Раздел высокого риска</a>
-            <a href="detail.html?metric=failed">Раздел инцидентов</a>
+    <div class="page-shell container">
+        <nav class="site-nav" aria-label="Основная навигация">
+            <a class="site-nav-link" href="index.html">Обзор системы</a>
+            <a class="site-nav-link active" href="monitor.html">Оперативная панель</a>
+            <a class="site-nav-link" href="analytics.html">Аналитика</a>
+            <a class="site-nav-link" href="system.html">Как работает система</a>
+            <a class="site-nav-link" href="project.html">О проекте</a>
+        </nav>
+
+        <div class="page-status">
+            <div class="page-status-badge">Статус страницы: оперативная панель</div>
+            <div class="page-status-copy">
+                Оперативная панель является основным рабочим режимом Cyber Vis. Она показывает,
+                что происходит сейчас, какие источники активности требуют внимания и как меняется
+                поток событий безопасности в реальном времени.
+            </div>
         </div>
+
         <div class="header">
+            <div class="eyebrow">Cyber Vis / Оперативная панель</div>
             <h1>Мониторинг событий безопасности в реальном времени</h1>
             <p>
                 События аутентификации и подозрительная активность поступают из API и журналов событий,
                 классифицируются на backend, сохраняются в SQLite и передаются на дашборд через WebSocket.
             </p>
+
+            <div class="header-actions">
+                <a class="button secondary" href="analytics.html">Перейти к аналитике</a>
+                <a class="ghost-button" href="detail.html?metric=high_severity">Раздел высокого риска</a>
+                <a class="ghost-button" href="detail.html?metric=failed">Раздел инцидентов</a>
+                <a class="ghost-button" href="system.html">Как работает система</a>
+            </div>
         </div>
 
         <div class="connection-status disconnected" id="wsStatus">Подключение...</div>

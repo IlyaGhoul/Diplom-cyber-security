@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <title>Cyber Vis — Как работает система</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="page-shell summary-layout">
+        <nav class="site-nav" aria-label="Основная навигация">
+            <a class="site-nav-link" href="index.html">Обзор системы</a>
+            <a class="site-nav-link" href="monitor.html">Оперативная панель</a>
+            <a class="site-nav-link" href="analytics.html">Аналитика</a>
+            <a class="site-nav-link active" href="system.html">Как работает система</a>
+            <a class="site-nav-link" href="project.html">О проекте</a>
+        </nav>
+
+        <div class="page-status">
+            <div class="page-status-badge">Статус страницы: архитектура</div>
+            <div class="page-status-copy">
+                Эта страница объясняет источник данных, логику обработки, канал доставки в интерфейс
+                и ограничения решения. Ее задача — доказать, что Cyber Vis работает как инженерный комплекс,
+                а не только как визуальная оболочка.
+            </div>
+        </div>
+
+        <section class="hero">
+            <article class="hero-copy surface">
+                <div class="eyebrow">Cyber Vis / Как работает система</div>
+                <h1>Пайплайн от журналов событий до панели мониторинга и аналитики</h1>
+                <p>
+                    Cyber Vis собирает события из backend и журналов безопасности, нормализует записи,
+                    классифицирует их по типам активности и угроз, сохраняет данные в SQLite,
+                    а затем публикует результат через API и WebSocket в рабочий интерфейс.
+                </p>
+
+                <div class="hero-actions">
+                    <a class="button primary" href="monitor.html">Открыть оперативную панель</a>
+                    <a class="ghost-button" href="analytics.html">Перейти к аналитике</a>
+                    <a class="ghost-button" href="project.html">О проекте</a>
+                </div>
+            </article>
+
+            <aside class="hero-side surface">
+                <div>
+                    <div class="eyebrow">Ключевые опоры</div>
+                    <p class="section-copy">
+                        Архитектурный раздел фиксирует, откуда приходят данные, как часто они обновляются
+                        и на каком основании пользователь видит метрики, карту, ленты событий и блокировки.
+                    </p>
+                </div>
+
+                <div class="pulse-grid">
+                    <div class="pulse-card">
+                        <span class="pulse-label">Источники</span>
+                        <span class="pulse-value">журналы и API</span>
+                    </div>
+                    <div class="pulse-card">
+                        <span class="pulse-label">Обработка</span>
+                        <span class="pulse-value">нормализация</span>
+                    </div>
+                    <div class="pulse-card">
+                        <span class="pulse-label">Хранение</span>
+                        <span class="pulse-value">SQLite</span>
+                    </div>
+                    <div class="pulse-card">
+                        <span class="pulse-label">Доставка</span>
+                        <span class="pulse-value">API и WebSocket</span>
+                    </div>
+                </div>
+            </aside>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Пайплайн данных</div>
+                    <h2>Как событие доходит до пользователя</h2>
+                </div>
+                <p>
+                    На архитектурном уровне Cyber Vis последовательно связывает источники событий,
+                    backend-обработку и отображение результата в интерфейсе.
+                </p>
+            </div>
+
+            <div class="diagram">
+                <div class="diagram-node">Журналы событий<br>API авторизации<br>импорт логов</div>
+                <div class="diagram-arrow">→</div>
+                <div class="diagram-node">Backend<br>нормализация<br>классификация и агрегация</div>
+                <div class="diagram-arrow">→</div>
+                <div class="diagram-node">SQLite, API и WebSocket<br>оперативная панель<br>аналитические разделы</div>
+            </div>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Что именно делает система</div>
+                    <h2>Четыре уровня обработки данных</h2>
+                </div>
+                <p>
+                    Архитектура разделена на прием событий, обработку, хранение и публикацию в интерфейс,
+                    чтобы пользователь видел уже структурированный результат.
+                </p>
+            </div>
+
+            <div class="feature-grid">
+                <article class="feature-card">
+                    <div class="feature-tag">1. Прием</div>
+                    <h3>Получение входных записей</h3>
+                    <p>Система принимает события аутентификации и записи из журналов безопасности, включая импорт демонстрационных логов и backend-события.</p>
+                </article>
+
+                <article class="feature-card">
+                    <div class="feature-tag">2. Нормализация</div>
+                    <h3>Приведение к единой модели</h3>
+                    <p>Backend выделяет время события, пользователя, IP-адрес, источник журнала, тип активности и уровень риска, чтобы данные были сопоставимы.</p>
+                </article>
+
+                <article class="feature-card">
+                    <div class="feature-tag">3. Хранение</div>
+                    <h3>SQLite и агрегаты</h3>
+                    <p>Нормализованные записи сохраняются в SQLite, после чего на их основе строятся счетчики, аналитические сводки, карта и блокировки.</p>
+                </article>
+
+                <article class="feature-card">
+                    <div class="feature-tag">4. Отображение</div>
+                    <h3>API и WebSocket</h3>
+                    <p>Веб-интерфейс получает статистику по API и live-обновления по WebSocket, поэтому панель показывает и историю, и текущий поток событий.</p>
+                </article>
+            </div>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Состав данных</div>
+                    <h2>Что попадает в анализ и визуализацию</h2>
+                </div>
+                <p>
+                    Пользователь работает не с абстрактными числами, а с конкретными сущностями,
+                    которые проходят через всю систему от источника до интерфейса.
+                </p>
+            </div>
+
+            <div class="info-grid">
+                <article class="info-card">
+                    <h3>Фиксируемые сущности</h3>
+                    <div class="bullet-list">
+                        <div class="bullet-item">События аутентификации, ошибки входа и подозрительные сценарии доступа.</div>
+                        <div class="bullet-item">IP-источники, географический контекст, целевые учетные записи и источники журналов.</div>
+                        <div class="bullet-item">Типы атак, уровень критичности, статус блокировки и временные интервалы активности.</div>
+                    </div>
+                </article>
+
+                <article class="info-card">
+                    <h3>Выходные представления</h3>
+                    <div class="bullet-list">
+                        <div class="bullet-item">Оперативная панель показывает текущие показатели, карту, live-ленту и заблокированные IP.</div>
+                        <div class="bullet-item">Аналитические разделы отвечают на отдельные вопросы по источникам, риску, динамике и структуре событий.</div>
+                        <div class="bullet-item">Архитектурный и проектный контекст закрепляют доверие к данным, стеку и логике работы решения.</div>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Ограничения</div>
+                    <h2>Честные границы решения</h2>
+                </div>
+                <p>
+                    Доверие к системе усиливается не только за счет возможностей, но и за счет прозрачного описания ее применимости.
+                </p>
+            </div>
+
+            <div class="info-grid">
+                <article class="info-card">
+                    <h3>Что решение делает хорошо</h3>
+                    <div class="bullet-list">
+                        <div class="bullet-item">Показывает поток событий безопасности в наглядной форме и помогает быстро читать текущую ситуацию.</div>
+                        <div class="bullet-item">Связывает журналы событий, backend-обработку, SQLite и веб-визуализацию в единую демонстрационную систему.</div>
+                        <div class="bullet-item">Подходит для учебной, тестовой и демонстрационной среды, где важно увидеть сам процесс мониторинга и анализа.</div>
+                    </div>
+                </article>
+
+                <article class="info-card">
+                    <h3>Что нужно учитывать</h3>
+                    <div class="bullet-list">
+                        <div class="bullet-item">Полнота аналитики зависит от качества входных журналов и от того, насколько информативны исходные записи.</div>
+                        <div class="bullet-item">Географическая привязка может быть условной, если доступны только координаты по стране или неполные IP-данные.</div>
+                        <div class="bullet-item">Cyber Vis ориентирован на визуализацию и первичный анализ, а не на замену промышленного SIEM-класса.</div>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <section>
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Дальнейшие переходы</div>
+                    <h2>Связь архитектуры с рабочими режимами</h2>
+                </div>
+                <p>
+                    После знакомства с пайплайном пользователь может перейти либо к live-наблюдению,
+                    либо к аналитическим вопросам, не теряя контекст того, откуда берутся данные.
+                </p>
+            </div>
+
+            <div class="cta-grid">
+                <a class="cta-card" href="monitor.html">
+                    <h3>К оперативной панели</h3>
+                    <p>Перейти в основной рабочий режим и посмотреть, как архитектура проявляется в реальном потоке событий.</p>
+                    <span class="stat-action">Открыть панель</span>
+                </a>
+
+                <a class="cta-card" href="analytics.html">
+                    <h3>К аналитике</h3>
+                    <p>Открыть вопросно-ориентированные аналитические страницы, которые помогают интерпретировать уже обработанные данные.</p>
+                    <span class="stat-action">Открыть аналитику</span>
+                </a>
+
+                <a class="cta-card" href="project.html">
+                    <h3>К контексту проекта</h3>
+                    <p>Посмотреть дипломную рамку разработки, назначение комплекса и технологическую базу реализации.</p>
+                    <span class="stat-action">Открыть страницу проекта</span>
+                </a>
+            </div>
+        </section>
+    </div>
+</body>
+</html>

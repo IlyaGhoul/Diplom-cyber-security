@@ -13,10 +13,26 @@
 </head>
 <body>
     <div class="page-shell">
+        <nav class="site-nav" aria-label="Основная навигация">
+            <a class="site-nav-link" href="index.html">Обзор системы</a>
+            <a class="site-nav-link" href="monitor.html">Оперативная панель</a>
+            <a class="site-nav-link active" href="analytics.html">Аналитика</a>
+            <a class="site-nav-link" href="system.html">Как работает система</a>
+            <a class="site-nav-link" href="project.html">О проекте</a>
+        </nav>
+
+        <div class="page-status">
+            <div class="page-status-badge">Статус страницы: аналитика</div>
+            <div class="page-status-copy">
+                Эта страница относится к аналитическому уровню системы и отвечает на один конкретный вопрос по данным,
+                не смешивая обзор комплекса и рабочий realtime-мониторинг.
+            </div>
+        </div>
+
         <section class="detail-hero surface">
             <div class="detail-topbar">
                 <button class="metric-back" id="backButton" type="button">Назад</button>
-                <a class="ghost-button" href="index.html">На главную</a>
+                <a class="ghost-button" href="analytics.html">К аналитике</a>
                 <a class="ghost-button" href="monitor.html">Оперативная панель</a>
                 <button class="ghost-button" id="detailRefresh" type="button">Обновить</button>
                 <div class="status-pill" id="detailStatus">Загрузка...</div>
