@@ -614,7 +614,7 @@
     };
 
     const fillFallbackState = () => {
-        setText("analyticsStatusCopy", "Backend временно недоступен. Аналитические блоки ждут восстановление API.");
+        setText("analyticsStatusCopy", "Backend недоступен");
         setText("timelineTakeaway", "Не удалось получить выборку из backend.");
         setText("attackTypesTakeaway", "Не удалось получить структуру потока.");
         setText("geoTakeaway", "Не удалось получить распределение источников.");
@@ -662,10 +662,7 @@
             ? Math.round((Number(topAttackType.count ?? 0) / totalEvents) * 100)
             : 0;
 
-        setText(
-            "analyticsStatusCopy",
-            `Backend доступен. Сводка построена по последней выборке; последнее событие — ${formatDateTime(latestAttempt)}.`
-        );
+        setText("analyticsStatusCopy", `Backend онлайн • ${formatDateTime(latestAttempt)}`);
 
         setText("snapshotLastSeen", formatShortTime(latestAttempt));
         setText("snapshotLastSeenCopy", formatShortDate(latestAttempt));

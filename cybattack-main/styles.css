@@ -747,6 +747,52 @@ select {
     max-width: 72ch;
 }
 
+.analytics-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 22px;
+    padding: 28px 32px;
+    border-radius: var(--radius-xl);
+    background:
+        linear-gradient(180deg, rgba(9, 16, 28, 0.96), rgba(15, 23, 42, 0.76)),
+        radial-gradient(circle at top right, rgba(56, 189, 248, 0.14), transparent 36%);
+    border: 1px solid rgba(56, 189, 248, 0.14);
+    box-shadow: 0 22px 52px rgba(2, 6, 23, 0.24);
+}
+
+.analytics-toolbar-copy h1 {
+    font-size: clamp(2rem, 3vw, 2.9rem);
+    line-height: 0.98;
+}
+
+.analytics-toolbar-copy .eyebrow {
+    margin-bottom: 12px;
+}
+
+.analytics-toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.analytics-toolbar-status {
+    max-width: 38ch;
+    min-height: 46px;
+    padding: 0 16px;
+    line-height: 1.4;
+}
+
+.section-head-compact {
+    margin-bottom: 0;
+}
+
+.section-head-compact h2 {
+    margin-bottom: 0;
+}
+
 .analytics-benefits {
     margin-top: 36px;
 }
@@ -1484,6 +1530,11 @@ select {
         grid-template-columns: 1fr;
     }
 
+    .analytics-toolbar {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
     .detail-layout,
     .metric-hero-grid,
     .route-grid,
@@ -1511,6 +1562,7 @@ select {
         padding: 10px;
     }
 
+    .analytics-toolbar,
     .hero-copy,
     .hero-side,
     .detail-hero,
@@ -1523,7 +1575,8 @@ select {
     }
 
     .hero-actions,
-    .detail-topbar {
+    .detail-topbar,
+    .analytics-toolbar-actions {
         flex-direction: column;
         align-items: stretch;
     }
@@ -1531,7 +1584,10 @@ select {
     .hero-actions .button,
     .hero-actions .ghost-button,
     .hero-actions .status-pill,
-    .detail-topbar .status-pill {
+    .detail-topbar .status-pill,
+    .analytics-toolbar-actions .button,
+    .analytics-toolbar-actions .ghost-button,
+    .analytics-toolbar-actions .mini-badge {
         width: 100%;
     }
 
@@ -1564,8 +1620,13 @@ select {
         flex-direction: column;
     }
 
+    .analytics-toolbar-status {
+        max-width: none;
+    }
+
     .hero h1,
-    .detail-hero h1 {
+    .detail-hero h1,
+    .analytics-toolbar-copy h1 {
         font-size: clamp(2rem, 9vw, 3rem);
     }
 
