@@ -114,6 +114,40 @@ select {
     margin-bottom: 18px;
 }
 
+.overview-topline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 6px;
+    padding: 10px 2px 4px;
+    color: var(--muted);
+    font-size: 0.86rem;
+}
+
+.overview-topline-label {
+    color: #d7eefc;
+    font-weight: 700;
+}
+
+.overview-topline-link {
+    color: var(--muted);
+    font-weight: 700;
+    transition: color 0.2s ease;
+}
+
+.overview-topline-link:hover {
+    color: #f8fbff;
+}
+
+.overview-topline .status-pill {
+    padding: 7px 11px;
+    font-size: 0.78rem;
+    background: rgba(15, 23, 42, 0.52);
+    border-color: rgba(148, 163, 184, 0.12);
+}
+
 .page-path {
     display: flex;
     flex-wrap: wrap;
@@ -329,11 +363,15 @@ select {
 }
 
 .hero-copy-compact {
-    max-width: 1080px;
+    max-width: 980px;
 }
 
 .hero-copy-compact .hero-actions {
-    margin-top: 22px;
+    margin-top: 20px;
+}
+
+.hero-copy-compact p {
+    max-width: 720px;
 }
 
 .hero-benefits {
@@ -352,7 +390,7 @@ select {
 
 .hero-benefit-title {
     display: block;
-    margin-bottom: 8px;
+    margin-bottom: 6px;
     color: #dff4ff;
     font-size: 0.96rem;
     font-weight: 800;
@@ -361,8 +399,8 @@ select {
 .hero-benefit-copy {
     display: block;
     color: var(--muted);
-    line-height: 1.55;
-    font-size: 0.92rem;
+    line-height: 1.45;
+    font-size: 0.9rem;
 }
 
 .button,
@@ -493,6 +531,24 @@ select {
     gap: 16px;
 }
 
+.feature-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.feature-line-card {
+    padding: 18px 20px;
+    border-radius: var(--radius-lg);
+    background: linear-gradient(180deg, rgba(15, 23, 42, 0.84), rgba(15, 23, 42, 0.68));
+    border: 1px solid rgba(148, 163, 184, 0.12);
+    box-shadow: 0 16px 34px rgba(2, 6, 23, 0.16);
+    color: #dff4ff;
+    line-height: 1.5;
+    font-size: 0.98rem;
+    font-weight: 700;
+}
+
 .feature-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -613,6 +669,10 @@ select {
     align-items: center;
 }
 
+.diagram.diagram-flow {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
 .diagram-node,
 .diagram-arrow {
     min-height: 120px;
@@ -631,10 +691,23 @@ select {
     line-height: 1.55;
 }
 
+.diagram-flow .diagram-node {
+    min-height: 96px;
+    font-size: 0.96rem;
+}
+
 .diagram-arrow {
     color: #9bdcfb;
     font-size: 1.8rem;
     font-weight: 800;
+}
+
+.diagram-caption {
+    margin-top: 14px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.5;
+    font-size: 0.92rem;
 }
 
 .bullet-list {
@@ -686,8 +759,8 @@ select {
 
 .cta-card p {
     color: var(--muted);
-    line-height: 1.62;
-    margin-bottom: 18px;
+    line-height: 1.5;
+    margin-bottom: 14px;
 }
 
 .section-head {
@@ -707,6 +780,14 @@ select {
     color: var(--muted);
     max-width: 620px;
     line-height: 1.55;
+}
+
+.section-head.section-head-compact {
+    margin-bottom: 0;
+}
+
+.section-head.section-head-compact p {
+    max-width: 520px;
 }
 
 .stats-grid {
@@ -1060,12 +1141,20 @@ select {
     font-size: 0.84rem;
 }
 
+.footer-note-quiet {
+    padding: 10px 14px;
+    background: transparent;
+    border: 0;
+    font-size: 0.84rem;
+}
+
 .mono {
     font-family: var(--mono);
 }
 
 @media (max-width: 1180px) {
     .feature-grid,
+    .feature-strip,
     .process-grid,
     .cta-grid,
     .hero,
@@ -1089,6 +1178,7 @@ select {
     .metric-hero-grid,
     .route-grid,
     .diagram,
+    .feature-strip,
     .feature-grid,
     .process-grid,
     .hero-benefits,
@@ -1117,10 +1207,6 @@ select {
         padding: 22px;
     }
 
-    .page-status {
-        flex-direction: column;
-    }
-
     .hero-actions,
     .detail-topbar {
         flex-direction: column;
@@ -1139,6 +1225,7 @@ select {
     .support-grid,
     .insight-grid,
     .hero-benefits,
+    .feature-strip,
     .question-grid,
     .feature-grid,
     .process-grid,
@@ -1162,6 +1249,11 @@ select {
         flex-direction: column;
         text-align: center;
     }
+
+    .overview-topline {
+        align-items: flex-start;
+        flex-direction: column;
+    }
 }
 
 @media (max-width: 560px) {
@@ -1169,11 +1261,6 @@ select {
     .ghost-button,
     .metric-back {
         width: 100%;
-    }
-
-    .page-path {
-        gap: 8px;
-        font-size: 0.82rem;
     }
 
     .detail-item-head {
