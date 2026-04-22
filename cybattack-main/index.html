@@ -13,83 +13,115 @@
 </head>
 <body>
     <div class="page-shell summary-layout page-overview">
-        <div class="overview-topline" aria-label="Состояние обзора">
-            <span class="overview-topline-label">Обзор системы</span>
-            <span class="status-pill" id="apiStatus">Проверяю backend...</span>
-            <a class="overview-topline-link" href="monitor.html">Основной режим: оперативная панель</a>
+        <nav class="site-nav" aria-label="Основная навигация">
+            <a class="site-nav-link active" href="index.html">Обзор системы</a>
+            <a class="site-nav-link" href="monitor.html">Оперативная панель</a>
+            <a class="site-nav-link" href="analytics.html">Аналитика</a>
+            <a class="site-nav-link" href="system.html">Как работает система</a>
+            <a class="site-nav-link" href="project.html">О проекте</a>
+        </nav>
+
+        <div class="page-path" aria-label="Положение в структуре">
+            <span class="page-path-current">Cyber Vis</span>
+            <span class="page-path-separator">/</span>
+            <span class="page-path-current">Обзор системы</span>
+            <span class="page-path-separator">/</span>
+            <span class="page-path-context">Точка входа в рабочие режимы</span>
+        </div>
+
+        <div class="page-status">
+            <div class="page-status-badge">Статус страницы: обзор системы</div>
+            <div class="page-status-copy">
+                Главная страница объясняет систему и ведет в рабочие режимы.
+                Основная работа выполняется в оперативной панели.
+            </div>
         </div>
 
         <section class="hero hero-compact">
             <article class="hero-copy surface hero-copy-compact">
-                <div class="eyebrow">Cyber Vis</div>
-                <h1>Cyber Vis показывает киберсобытия в реальном времени</h1>
+                <div class="eyebrow">Cyber Vis / Обзор системы</div>
+                <h1>Cyber Vis показывает поток событий безопасности в реальном времени</h1>
                 <p>
-                    Cyber Vis помогает быстро увидеть источник активности, динамику событий и перейти к рабочему мониторингу.
+                    Cyber Vis помогает оператору и комиссии быстро увидеть источник активности, динамику событий
+                    и состояние инцидентов на основе журналов безопасности.
                 </p>
 
                 <div class="hero-actions">
                     <a class="button primary" href="monitor.html">Открыть оперативную панель</a>
-                    <a class="ghost-button" href="analytics.html">Посмотреть аналитику</a>
+                    <a class="ghost-button" href="system.html">Как работает система</a>
                 </div>
 
                 <div class="hero-benefits">
                     <div class="hero-benefit">
                         <span class="hero-benefit-title">Реальное время</span>
-                        <span class="hero-benefit-copy">Поток и статус обновляются без перезагрузки.</span>
+                        <span class="hero-benefit-copy">Поток событий и состояние системы обновляются без ручной перезагрузки.</span>
                     </div>
                     <div class="hero-benefit">
                         <span class="hero-benefit-title">Анализ инцидентов</span>
-                        <span class="hero-benefit-copy">Панель помогает быстро понять, что произошло.</span>
+                        <span class="hero-benefit-copy">Панель и аналитика помогают быстро понять, что произошло и где искать источник.</span>
                     </div>
                     <div class="hero-benefit">
                         <span class="hero-benefit-title">Связь с данными</span>
-                        <span class="hero-benefit-copy">Интерфейс работает через backend, API и WebSocket.</span>
+                        <span class="hero-benefit-copy">Интерфейс опирается на backend, SQLite, API и WebSocket, а не на статический макет.</span>
                     </div>
                 </div>
             </article>
         </section>
 
         <section>
-            <div class="section-head section-head-compact">
+            <div class="section-head">
                 <div>
                     <div class="eyebrow">Что делает система</div>
-                    <h2>Три задачи первого уровня</h2>
-                </div>
-            </div>
-
-            <div class="feature-strip" aria-label="Ключевые функции системы">
-                <article class="feature-line-card">Мониторит поток событий и текущее состояние защиты.</article>
-                <article class="feature-line-card">Помогает выделить источник и характер активности.</article>
-                <article class="feature-line-card">Показывает блокировки и структуру инцидентов.</article>
-            </div>
-        </section>
-
-        <section>
-            <div class="section-head section-head-compact">
-                <div>
-                    <div class="eyebrow">Как это работает</div>
-                    <h2>Данные проходят короткую и понятную цепочку</h2>
+                    <h2>Cyber Vis помогает быстро читать ситуацию</h2>
                 </div>
                 <p>
-                    На главной показана только базовая схема. Подробная архитектура вынесена глубже.
+                    Система показывает текущую активность, помогает разбирать инциденты и связывает события с реакцией защиты.
                 </p>
             </div>
 
-            <div class="diagram diagram-flow">
-                <div class="diagram-node">Журналы событий</div>
-                <div class="diagram-arrow">→</div>
-                <div class="diagram-node">Backend</div>
-                <div class="diagram-arrow">→</div>
-                <div class="diagram-node">API / WebSocket</div>
-                <div class="diagram-arrow">→</div>
-                <div class="diagram-node">Панель и аналитика</div>
-            </div>
+            <div class="feature-grid">
+                <article class="feature-card">
+                    <div class="feature-tag">Realtime</div>
+                    <h3>Показывает поток событий</h3>
+                    <p>Оперативная панель выводит новые события, статус потока и короткие интервалы активности.</p>
+                </article>
 
-            <div class="diagram-caption">Подробная схема компонентов и ролей доступна в разделе «Как работает система».</div>
+                <article class="feature-card">
+                    <div class="feature-tag">Аналитика</div>
+                    <h3>Помогает найти источник</h3>
+                    <p>Аналитика выделяет активные IP, учетные записи, типы событий и заметные отклонения.</p>
+                </article>
+
+                <article class="feature-card">
+                    <div class="feature-tag">Контроль</div>
+                    <h3>Показывает реакцию системы</h3>
+                    <p>Комплекс связывает инциденты, блокировки и историю без ручной сводки по данным.</p>
+                </article>
+            </div>
         </section>
 
         <section>
-            <div class="section-head section-head-compact">
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Как это работает</div>
+                    <h2>Путь данных прозрачен от журнала до интерфейса</h2>
+                </div>
+                <p>
+                    Cyber Vis не имитирует активность. Данные проходят через backend, SQLite, API и WebSocket.
+                </p>
+            </div>
+
+            <div class="diagram">
+                <div class="diagram-node">Журналы событий и backend<br>сбор и нормализация</div>
+                <div class="diagram-arrow">→</div>
+                <div class="diagram-node">SQLite и API<br>хранение и агрегация</div>
+                <div class="diagram-arrow">→</div>
+                <div class="diagram-node">Web-интерфейс Cyber Vis<br>monitor, аналитика и обзор</div>
+            </div>
+        </section>
+
+        <section>
+            <div class="section-head">
                 <div>
                     <div class="eyebrow">Почему системе можно доверять</div>
                     <h2>Система показывает источник, логику и ограничения</h2>
@@ -118,38 +150,40 @@
         </section>
 
         <section>
-            <div class="section-head section-head-compact">
+            <div class="section-head">
                 <div>
                     <div class="eyebrow">Переход в рабочий режим</div>
-                    <h2>Три маршрута после обзора</h2>
+                    <h2>Главная вводит в контекст, monitor остается ядром системы</h2>
                 </div>
                 <p>
-                    После обзора останется только выбор направления.
+                    На главной осталось только три маршрута: monitor, аналитика и объяснение архитектуры.
                 </p>
             </div>
 
             <div class="cta-grid">
                 <a class="cta-card cta-card-primary" href="monitor.html">
                     <h3>Оперативная панель</h3>
-                    <p>Главный рабочий режим.</p>
+                    <p>Главный рабочий режим для наблюдения за текущей активностью, инцидентами и блокировками.</p>
                     <span class="stat-action">Открыть monitor</span>
                 </a>
 
                 <a class="cta-card" href="analytics.html">
                     <h3>Аналитика</h3>
-                    <p>Разбор источников, риска и динамики.</p>
+                    <p>Углубленный разбор источников, категорий событий, риска и динамики по данным.</p>
                     <span class="stat-action">Перейти к аналитике</span>
                 </a>
 
                 <a class="cta-card" href="system.html">
                     <h3>Как работает система</h3>
-                    <p>Архитектура, компоненты и поток данных.</p>
+                    <p>Архитектурный раздел с цепочкой данных, ролью SQLite, API и WebSocket в комплексе.</p>
                     <span class="stat-action">Посмотреть механику</span>
                 </a>
             </div>
         </section>
 
-        <div class="footer-note footer-note-inline footer-note-quiet">
+        <div class="footer-note footer-note-inline">
+            <span id="summaryHint">Обзор проверяет доступность backend и обновляется каждые 15 секунд.</span>
+            <span class="status-pill" id="apiStatus">Проверяю соединение...</span>
             <span>Последнее обновление: <span id="lastUpdate">--</span></span>
         </div>
     </div>

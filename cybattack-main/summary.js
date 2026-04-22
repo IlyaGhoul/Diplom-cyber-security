@@ -22,6 +22,18 @@
         badge.textContent = text;
     };
 
+    const buildSummaryHint = (stats) => {
+        if ((stats.high_severity ?? 0) > 0) {
+            return "Есть события повышенного риска. Основная рабочая зона для проверки находится в monitor.";
+        }
+
+        if ((stats.last_10_min ?? 0) > 0) {
+            return "Поток активен. Monitor покажет текущие события, а аналитика поможет разобрать источник.";
+        }
+
+        return "Backend доступен. Главная страница остается обзором, а основная работа выполняется в monitor.";
+    };
+
     const fetchJson = async (path) => {
         const response = await fetch(`${apiBase}${path}`);
         if (!response.ok) {
@@ -37,17 +49,18 @@
                 throw new Error("API returned success=false");
             }
 
-            setStatus("online", "Backend online");
+            setStatus("online", "Backend доступен");
+            setText("summaryHint", buildSummaryHint(payload.data || {}));
             setText("lastUpdate", new Date().toLocaleString("ru-RU"));
         } catch (error) {
             console.error("Ошибка загрузки сводки:", error);
-            setStatus("offline", "Backend offline");
-            setText("lastUpdate", "нет данных");
+            setStatus("offline", "Backend недоступен");
+            setText("summaryHint", "Главная работает как обзор. Для полной проверки нужно восстановить доступ к backend и monitor.");
         }
     };
 
     window.addEventListener("load", () => {
-        setStatus("", "Проверяю backend...");
+        setStatus("", "Проверяю соединение...");
         loadSummary();
         setInterval(loadSummary, 15000);
     });
