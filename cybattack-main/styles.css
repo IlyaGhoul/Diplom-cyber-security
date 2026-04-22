@@ -27,10 +27,10 @@
     --radius-lg: 22px;
     --radius-md: 18px;
     --radius-sm: 14px;
-    --content-width: 1320px;
-    --space-section: clamp(34px, 5vw, 56px);
-    --space-block: clamp(20px, 3vw, 28px);
-    --space-card: clamp(22px, 3vw, 30px);
+    --content-width: 1240px;
+    --space-section: clamp(42px, 6vw, 72px);
+    --space-block: clamp(24px, 3vw, 34px);
+    --space-card: clamp(26px, 3vw, 34px);
     --mono: "JetBrains Mono", "Consolas", "Courier New", monospace;
     --sans: "Manrope", "Segoe UI", sans-serif;
 }
@@ -47,7 +47,7 @@ html {
 
 body {
     min-height: 100vh;
-    padding: 34px;
+    padding: 38px;
     color: var(--text);
     font-family: var(--sans);
     background:
@@ -72,7 +72,7 @@ select {
 .page-shell {
     max-width: var(--content-width);
     margin: 0 auto;
-    padding-bottom: 24px;
+    padding-bottom: 34px;
 }
 
 .page-shell.page-overview,
@@ -115,7 +115,7 @@ select {
     border: 1px solid rgba(148, 163, 184, 0.16);
     background: rgba(8, 17, 31, 0.78);
     backdrop-filter: blur(18px);
-    margin-bottom: 24px;
+    margin-bottom: 28px;
 }
 
 .page-path {
@@ -123,7 +123,7 @@ select {
     flex-wrap: wrap;
     align-items: center;
     gap: 10px;
-    margin-bottom: 22px;
+    margin-bottom: 26px;
     color: var(--muted);
     font-size: 0.88rem;
 }
@@ -184,8 +184,8 @@ select {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 22px;
-    margin-bottom: 32px;
+    gap: 28px;
+    margin-bottom: 38px;
 }
 
 .page-status-badge {
@@ -204,9 +204,9 @@ select {
 }
 
 .page-status-copy {
-    max-width: 720px;
+    max-width: 64ch;
     color: var(--muted);
-    line-height: 1.66;
+    line-height: 1.72;
     font-size: 0.96rem;
 }
 
@@ -283,7 +283,7 @@ select {
 .hero-side,
 .detail-hero {
     border-radius: var(--radius-xl);
-    padding: clamp(32px, 4vw, 42px);
+    padding: clamp(36px, 4vw, 48px);
 }
 
 .eyebrow {
@@ -308,8 +308,8 @@ select {
 .hero h1,
 .detail-hero h1 {
     font-size: clamp(2.4rem, 4vw, 4rem);
-    line-height: 0.98;
-    margin-bottom: 14px;
+    line-height: 1;
+    margin-bottom: 18px;
     letter-spacing: -0.04em;
 }
 
@@ -317,7 +317,7 @@ select {
 .detail-hero p,
 .section-copy {
     color: var(--muted);
-    line-height: 1.6;
+    line-height: 1.74;
     font-size: 1rem;
 }
 
@@ -332,22 +332,26 @@ select {
 }
 
 .hero-copy-compact {
-    max-width: 1080px;
+    max-width: 960px;
 }
 
 .hero-copy-compact .hero-actions {
-    margin-top: 26px;
+    margin-top: 30px;
+}
+
+.hero-copy-compact p {
+    max-width: 58ch;
 }
 
 .hero-benefits {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
-    margin-top: 28px;
+    gap: 18px;
+    margin-top: 32px;
 }
 
 .hero-benefit {
-    padding: 20px;
+    padding: 22px;
     border-radius: var(--radius-md);
     background: rgba(15, 23, 42, 0.58);
     border: 1px solid rgba(148, 163, 184, 0.12);
@@ -488,6 +492,13 @@ select {
     gap: var(--space-section);
 }
 
+.summary-layout > section,
+.page-shell section {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
 .summary-layout > section {
     position: relative;
 }
@@ -501,7 +512,7 @@ select {
 .process-grid,
 .context-grid {
     display: grid;
-    gap: 22px;
+    gap: 24px;
 }
 
 .feature-grid {
@@ -537,7 +548,7 @@ select {
 .process-card h3,
 .context-card h3 {
     font-size: 1.08rem;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
 }
 
 .feature-card p,
@@ -545,8 +556,9 @@ select {
 .process-card p,
 .context-card p {
     color: var(--muted);
-    line-height: 1.65;
+    line-height: 1.72;
     font-size: 0.94rem;
+    max-width: 34ch;
 }
 
 .feature-tag,
@@ -585,7 +597,7 @@ select {
 .question-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 22px;
+    gap: 24px;
 }
 
 .question-card {
@@ -604,13 +616,14 @@ select {
 
 .question-card h3 {
     font-size: 1.12rem;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
 }
 
 .question-card p {
     color: var(--muted);
-    line-height: 1.65;
-    margin-bottom: 18px;
+    line-height: 1.72;
+    margin-bottom: 20px;
+    max-width: 34ch;
 }
 
 .question-card .stat-action {
@@ -620,13 +633,13 @@ select {
 .diagram {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 18px;
+    gap: 22px;
     align-items: center;
 }
 
 .diagram-node,
 .diagram-arrow {
-    min-height: 132px;
+    min-height: 144px;
     border-radius: var(--radius-lg);
     display: flex;
     align-items: center;
@@ -667,7 +680,7 @@ select {
 .cta-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 22px;
+    gap: 24px;
 }
 
 .cta-card {
@@ -695,13 +708,14 @@ select {
 
 .cta-card h3 {
     font-size: 1.1rem;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
 }
 
 .cta-card p {
     color: var(--muted);
-    line-height: 1.62;
-    margin-bottom: 18px;
+    line-height: 1.72;
+    margin-bottom: 20px;
+    max-width: 30ch;
 }
 
 .section-head {
@@ -709,19 +723,19 @@ select {
     align-items: flex-start;
     justify-content: space-between;
     gap: 26px;
-    margin-bottom: 28px;
+    margin-bottom: 8px;
 }
 
 .section-head h2 {
     font-size: 1.72rem;
     line-height: 1.1;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
 }
 
 .section-head p {
     color: var(--muted);
-    max-width: 620px;
-    line-height: 1.66;
+    max-width: 58ch;
+    line-height: 1.74;
 }
 
 .stats-grid {
@@ -1063,8 +1077,8 @@ select {
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    gap: 14px;
-    padding: 18px 24px;
+    gap: 16px;
+    padding: 20px 26px;
     border-radius: var(--radius-lg);
     background: rgba(15, 23, 42, 0.56);
     border: 1px solid rgba(148, 163, 184, 0.12);
@@ -1117,7 +1131,7 @@ select {
 
 @media (max-width: 860px) {
     body {
-        padding: 22px;
+        padding: 24px;
     }
 
     .site-nav {
@@ -1166,7 +1180,7 @@ select {
     .section-head {
         align-items: flex-start;
         flex-direction: column;
-        margin-bottom: 22px;
+        margin-bottom: 6px;
     }
 
     .hero h1,
