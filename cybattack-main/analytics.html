@@ -1,14 +1,19 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
+    <script>
+        window.CYBER_VIS_API_BASE = "https://api.cybattack.ru";
+    </script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <title>Cyber Vis — Аналитика</title>
     <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="analytics.js" defer></script>
 </head>
 <body>
-    <div class="page-shell summary-layout page-overview">
+    <div class="page-shell summary-layout page-overview analytics-page">
         <nav class="site-nav" aria-label="Основная навигация">
             <a class="site-nav-link" href="index.html">Обзор системы</a>
             <a class="site-nav-link" href="monitor.html">Оперативная панель</a>
@@ -20,291 +25,279 @@
             <span class="page-path-separator">/</span>
             <span class="page-path-current">Аналитика</span>
             <span class="page-path-separator">/</span>
-            <span class="page-path-context">Вопросы к данным и интерпретация</span>
+            <span class="page-path-context">Ключевые вопросы по данным и интерпретация</span>
         </div>
 
-        <div class="page-status">
+        <div class="page-status page-status-compact">
             <div class="page-status-badge">Статус страницы: аналитика</div>
-            <div class="page-status-copy">
-                Аналитический раздел отвечает на конкретные вопросы по данным и не смешивает обзор продукта
-                с работой в оперативной панели. Здесь пользователь выбирает нужный ракурс анализа,
-                а затем переходит в соответствующий аналитический раздел.
+            <div class="page-status-copy" id="analyticsStatusCopy">
+                Подключаюсь к backend и собираю краткую сводку по последней доступной выборке.
             </div>
         </div>
 
-        <section class="hero">
+        <section class="hero analytics-hero">
             <article class="hero-copy surface">
                 <div class="eyebrow">Cyber Vis / Аналитика</div>
-                <h1>Раздел для ответа на вопросы по инцидентам, источникам и динамике событий</h1>
+                <h1>Аналитика показывает, где усиливается активность и что требует внимания</h1>
                 <p>
-                    Аналитика Cyber Vis помогает быстро понять, откуда идет активность, какие события доминируют,
-                    где появляются признаки повышенного риска и как меняется ситуация по времени. Каждый маршрут ниже
-                    ведет в отдельный фокусный аналитический раздел, а не в еще одну перегруженную страницу.
+                    Страница собирает короткие ответы на главные вопросы: когда был всплеск, откуда идет поток,
+                    какие события доминируют и какие учетные записи чаще других попадают в инциденты.
                 </p>
 
                 <div class="hero-actions">
                     <a class="button primary" href="monitor.html">Открыть оперативную панель</a>
-                    <a class="ghost-button" href="system.html">Как работает система</a>
-                    <a class="ghost-button" href="project.html">О проекте</a>
+                    <a class="ghost-button" href="#analyticsRoutes">Перейти к срезам</a>
+                </div>
+
+                <div class="hero-benefits analytics-benefits">
+                    <div class="hero-benefit">
+                        <span class="hero-benefit-title">Один вопрос на блок</span>
+                        <span class="hero-benefit-copy">Каждый экран отвечает на конкретный аналитический запрос без лишних пояснений.</span>
+                    </div>
+                    <div class="hero-benefit">
+                        <span class="hero-benefit-title">Цифры до текста</span>
+                        <span class="hero-benefit-copy">Сначала видны значения, изменение и акценты, а затем короткий вывод.</span>
+                    </div>
+                    <div class="hero-benefit">
+                        <span class="hero-benefit-title">Живые данные backend</span>
+                        <span class="hero-benefit-copy">Сводка строится по API и последней выборке событий, а не по статическому макету.</span>
+                    </div>
                 </div>
             </article>
 
-            <aside class="hero-side surface">
+            <aside class="hero-side surface analytics-hero-side">
                 <div>
-                    <div class="eyebrow">Фокус раздела</div>
-                    <p class="section-copy">
-                        Аналитические страницы предназначены для углубленного чтения данных:
-                        они помогают интерпретировать структуру событий, а не только наблюдать текущий поток.
+                    <div class="eyebrow">Краткая картина</div>
+                    <p class="section-copy analytics-side-copy">
+                        Четыре быстрых сигнала по выборке: время последнего события, пиковое окно, ведущий журнал и доминирующий тип события.
                     </p>
                 </div>
 
-                <div class="pulse-grid">
-                    <div class="pulse-card">
-                        <span class="pulse-label">Вопрос 1</span>
-                        <span class="pulse-value">Где инциденты</span>
+                <div class="analytics-snapshot-grid">
+                    <div class="insight-card analytics-snapshot-card">
+                        <span class="insight-label">Последнее событие</span>
+                        <span class="insight-value" id="snapshotLastSeen">--:--</span>
+                        <span class="analytics-card-copy" id="snapshotLastSeenCopy">Ожидание данных</span>
                     </div>
-                    <div class="pulse-card">
-                        <span class="pulse-label">Вопрос 2</span>
-                        <span class="pulse-value">Откуда активность</span>
+                    <div class="insight-card analytics-snapshot-card">
+                        <span class="insight-label">Пик активности</span>
+                        <span class="insight-value" id="snapshotPeakWindow">--</span>
+                        <span class="analytics-card-copy" id="snapshotPeakCopy">Пока нет данных</span>
                     </div>
-                    <div class="pulse-card">
-                        <span class="pulse-label">Вопрос 3</span>
-                        <span class="pulse-value">Что происходит сейчас</span>
+                    <div class="insight-card analytics-snapshot-card">
+                        <span class="insight-label">Главный журнал</span>
+                        <span class="insight-value" id="snapshotSource">--</span>
+                        <span class="analytics-card-copy" id="snapshotSourceCopy">Ожидание данных</span>
                     </div>
-                    <div class="pulse-card">
-                        <span class="pulse-label">Вопрос 4</span>
-                        <span class="pulse-value">Какие журналы влияют</span>
+                    <div class="insight-card analytics-snapshot-card">
+                        <span class="insight-label">Доминирует</span>
+                        <span class="insight-value" id="snapshotDominant">--</span>
+                        <span class="analytics-card-copy" id="snapshotDominantCopy">Ожидание данных</span>
                     </div>
                 </div>
             </aside>
         </section>
 
-        <section>
+        <section aria-labelledby="analyticsOverview">
+            <div class="section-head">
+                <div>
+                    <div class="eyebrow">Краткая сводка</div>
+                    <h2 id="analyticsOverview">Что видно по выборке за несколько секунд</h2>
+                </div>
+                <p>Сначала общая картина: объем событий, уровень риска, состояние блокировок и интенсивность последнего окна.</p>
+            </div>
+
+            <div class="analytics-kpi-grid">
+                <article class="analytics-kpi-card" data-tone="accent">
+                    <span class="analytics-kpi-label">События за выборку</span>
+                    <strong class="analytics-kpi-value" id="kpiTotalEvents">0</strong>
+                    <span class="analytics-kpi-meta" id="kpiTotalMeta">Ожидание данных</span>
+                    <span class="analytics-kpi-foot" id="kpiTotalFoot">Подключение к API</span>
+                </article>
+
+                <article class="analytics-kpi-card" data-tone="danger">
+                    <span class="analytics-kpi-label">Высокий риск</span>
+                    <strong class="analytics-kpi-value" id="kpiHighRisk">0</strong>
+                    <span class="analytics-kpi-meta" id="kpiHighRiskMeta">High и critical</span>
+                    <span class="analytics-kpi-foot" id="kpiHighRiskFoot">Подключение к API</span>
+                </article>
+
+                <article class="analytics-kpi-card" data-tone="warning">
+                    <span class="analytics-kpi-label">Активные блокировки</span>
+                    <strong class="analytics-kpi-value" id="kpiBlocked">0</strong>
+                    <span class="analytics-kpi-meta" id="kpiBlockedMeta">Текущий защитный ответ</span>
+                    <span class="analytics-kpi-foot" id="kpiBlockedFoot">Подключение к API</span>
+                </article>
+
+                <article class="analytics-kpi-card" data-tone="violet">
+                    <span class="analytics-kpi-label">Последнее окно</span>
+                    <strong class="analytics-kpi-value" id="kpiWindow">0</strong>
+                    <span class="analytics-kpi-meta" id="kpiWindowMeta">За последний час выборки</span>
+                    <span class="analytics-kpi-foot" id="kpiWindowFoot">Подключение к API</span>
+                </article>
+            </div>
+        </section>
+
+        <section class="analytics-focus-layout">
+            <article class="analytics-panel surface analytics-panel-primary">
+                <div class="analytics-panel-head">
+                    <div>
+                        <div class="eyebrow">Когда был всплеск</div>
+                        <h2>Динамика событий по времени</h2>
+                    </div>
+                    <span class="mini-badge" id="timelineBadge">Последнее окно еще не рассчитано</span>
+                </div>
+                <p class="analytics-panel-copy">Показывает, в каком интервале нагрузка на систему была максимальной и как менялись неудачные входы.</p>
+
+                <div class="analytics-inline-stats">
+                    <div class="analytics-inline-stat">
+                        <span class="analytics-inline-label">Пиковый интервал</span>
+                        <strong class="analytics-inline-value" id="timelinePeakValue">--</strong>
+                    </div>
+                    <div class="analytics-inline-stat">
+                        <span class="analytics-inline-label">Неудачные входы</span>
+                        <strong class="analytics-inline-value" id="timelineFailedValue">0</strong>
+                    </div>
+                    <div class="analytics-inline-stat">
+                        <span class="analytics-inline-label">Высокий риск</span>
+                        <strong class="analytics-inline-value" id="timelineRiskValue">0</strong>
+                    </div>
+                </div>
+
+                <div class="analytics-chart-shell">
+                    <canvas id="activityTimelineChart" aria-label="Динамика событий по времени"></canvas>
+                </div>
+                <p class="analytics-takeaway" id="timelineTakeaway">График загрузится после получения данных из backend.</p>
+            </article>
+
+            <div class="analytics-side-stack">
+                <article class="analytics-panel surface">
+                    <div class="analytics-panel-head">
+                        <div>
+                            <div class="eyebrow">Какие события доминируют</div>
+                            <h2>Структура потока</h2>
+                        </div>
+                        <span class="mini-badge" id="attackTypesBadge">Ожидание данных</span>
+                    </div>
+                    <p class="analytics-panel-copy">Распределение по типам показывает, какой сценарий сейчас формирует основную нагрузку.</p>
+
+                    <div class="analytics-chart-shell analytics-chart-shell-small">
+                        <canvas id="attackTypesChart" aria-label="Структура потока событий"></canvas>
+                    </div>
+                    <p class="analytics-takeaway" id="attackTypesTakeaway">Сводка будет показана после загрузки выборки.</p>
+                </article>
+
+                <article class="analytics-panel surface">
+                    <div class="analytics-panel-head">
+                        <div>
+                            <div class="eyebrow">Что изменилось</div>
+                            <h2>Сигналы текущего окна</h2>
+                        </div>
+                    </div>
+                    <p class="analytics-panel-copy">Короткие карточки сравнивают последнее часовое окно с предыдущим интервалом такой же длины.</p>
+
+                    <div class="analytics-change-grid">
+                        <div class="analytics-change-card" data-tone="accent">
+                            <span class="analytics-change-label">События</span>
+                            <strong class="analytics-change-value" id="changeEventsValue">0</strong>
+                            <span class="analytics-change-copy" id="changeEventsCopy">Ожидание данных</span>
+                        </div>
+                        <div class="analytics-change-card" data-tone="danger">
+                            <span class="analytics-change-label">Неудачные входы</span>
+                            <strong class="analytics-change-value" id="changeFailedValue">0</strong>
+                            <span class="analytics-change-copy" id="changeFailedCopy">Ожидание данных</span>
+                        </div>
+                        <div class="analytics-change-card" data-tone="warning">
+                            <span class="analytics-change-label">Высокий риск</span>
+                            <strong class="analytics-change-value" id="changeRiskValue">0</strong>
+                            <span class="analytics-change-copy" id="changeRiskCopy">Ожидание данных</span>
+                        </div>
+                        <div class="analytics-change-card" data-tone="violet">
+                            <span class="analytics-change-label">Блокировки</span>
+                            <strong class="analytics-change-value" id="changeBlockedValue">0</strong>
+                            <span class="analytics-change-copy" id="changeBlockedCopy">Ожидание данных</span>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <section class="analytics-detail-grid">
+            <article class="analytics-panel surface">
+                <div class="analytics-panel-head">
+                    <div>
+                        <div class="eyebrow">Откуда идет активность</div>
+                        <h2>Источники по странам</h2>
+                    </div>
+                    <span class="mini-badge" id="geoBadge">Ожидание данных</span>
+                </div>
+                <p class="analytics-panel-copy">Сравнение показывает, из каких стран и источников приходит основная часть событий в выборке.</p>
+
+                <div class="analytics-chart-shell analytics-chart-shell-medium">
+                    <canvas id="geoChart" aria-label="Источники активности по странам"></canvas>
+                </div>
+                <p class="analytics-takeaway" id="geoTakeaway">Распределение по странам появится после загрузки данных.</p>
+            </article>
+
+            <article class="analytics-panel surface">
+                <div class="analytics-panel-head">
+                    <div>
+                        <div class="eyebrow">Какие учетные записи под ударом</div>
+                        <h2>Целевые аккаунты</h2>
+                    </div>
+                    <span class="mini-badge" id="accountsBadge">Ожидание данных</span>
+                </div>
+                <p class="analytics-panel-copy">Список показывает, какие учетные записи чаще других попадают в поток событий и с какого числа IP-источников идет активность.</p>
+
+                <div class="analytics-ranked-list" id="accountsList">
+                    <div class="analytics-empty">Список будет заполнен после загрузки аналитической выборки.</div>
+                </div>
+                <p class="analytics-takeaway" id="accountsTakeaway">Вывод по учетным записям появится после загрузки данных.</p>
+            </article>
+        </section>
+
+        <section id="analyticsRoutes">
             <div class="section-head">
                 <div>
                     <div class="eyebrow">Маршруты анализа</div>
-                    <h2>Каждый раздел отвечает на один вопрос пользователя</h2>
+                    <h2>Короткие переходы в фокусные срезы</h2>
                 </div>
-                <p>
-                    Вместо одного большого набора графиков аналитика разделена на понятные направления.
-                    Это снижает шум и помогает быстро перейти к нужному смыслу.
-                </p>
+                <p>Каждая карточка ведет в отдельный аналитический экран и отвечает на один вопрос без перегрузки.</p>
             </div>
 
-            <div class="question-grid">
-                <a class="question-card" href="detail.html?metric=failed">
-                    <h3>Где больше всего инцидентов?</h3>
-                    <p>Фокус на ошибках авторизации, инцидентах и IP-источниках, которые требуют внимания в первую очередь.</p>
-                    <span class="stat-action">Открыть раздел инцидентов</span>
+            <div class="question-grid analytics-route-grid">
+                <a class="question-card analytics-route-card" href="detail.html?metric=high_severity">
+                    <span class="mini-badge" id="routeRiskMeta">0 событий</span>
+                    <h3>Где есть повышенный риск?</h3>
+                    <p>Срез по high и critical событиям, IP-источникам и связанным инцидентам.</p>
+                    <span class="stat-action">Открыть срез риска</span>
                 </a>
 
-                <a class="question-card" href="detail.html?metric=high_severity">
-                    <h3>Где появляется повышенный риск?</h3>
-                    <p>Отдельный ракурс для событий высокой критичности, чтобы быстро увидеть опасные записи и связанные признаки.</p>
-                    <span class="stat-action">Открыть высокий риск</span>
-                </a>
-
-                <a class="question-card" href="detail.html?metric=unique_ips">
+                <a class="question-card analytics-route-card" href="detail.html?metric=unique_ips">
+                    <span class="mini-badge" id="routeSourceMeta">0 источников</span>
                     <h3>Откуда идет активность?</h3>
-                    <p>Аналитика по IP-источникам, географии и концентрации неудачных событий по адресам.</p>
-                    <span class="stat-action">Открыть анализ источников</span>
+                    <p>Фокус на IP-источниках, географии и концентрации неудачных попыток.</p>
+                    <span class="stat-action">Открыть источники</span>
                 </a>
 
-                <a class="question-card" href="detail.html?metric=unique_users">
+                <a class="question-card analytics-route-card" href="detail.html?metric=unique_users">
+                    <span class="mini-badge" id="routeAccountsMeta">0 аккаунтов</span>
                     <h3>Какие учетные записи под ударом?</h3>
-                    <p>Срез по целевым аккаунтам помогает понять, какие пользователи фигурируют в потоке событий чаще других.</p>
-                    <span class="stat-action">Открыть анализ аккаунтов</span>
+                    <p>Показывает, какие пользователи чаще всего фигурируют в потоке событий.</p>
+                    <span class="stat-action">Открыть аккаунты</span>
                 </a>
 
-                <a class="question-card" href="detail.html?metric=last_hour">
-                    <h3>Как менялась активность за последний час?</h3>
-                    <p>Сценарий для короткого ретроспективного анализа без просмотра всей истории записей вручную.</p>
-                    <span class="stat-action">Открыть часовой интервал</span>
-                </a>
-
-                <a class="question-card" href="detail.html?metric=log_sources">
-                    <h3>Какие журналы формируют картину?</h3>
-                    <p>Показывает, какие каналы логирования и источники данных сейчас сильнее всего влияют на интерфейс.</p>
-                    <span class="stat-action">Открыть источники данных</span>
+                <a class="question-card analytics-route-card" href="detail.html?metric=last_hour">
+                    <span class="mini-badge" id="routeWindowMeta">0 событий</span>
+                    <h3>Что происходило в последнем интервале?</h3>
+                    <p>Отдельный разбор короткого окна, чтобы быстро проверить всплеск активности.</p>
+                    <span class="stat-action">Открыть интервал</span>
                 </a>
             </div>
-        </section>
 
-        <section>
-            <div class="section-head">
-                <div>
-                    <div class="eyebrow">Как читать раздел</div>
-                    <h2>Логика аналитического перехода</h2>
-                </div>
-                <p>
-                    Пользователь сначала формулирует вопрос к данным, затем выбирает нужный аналитический раздел,
-                    получает интерпретацию и при необходимости возвращается в рабочую панель.
-                </p>
-            </div>
-
-            <div class="process-grid">
-                <article class="process-card">
-                    <div class="process-index">1</div>
-                    <h3>Сформулировать вопрос</h3>
-                    <p>Например: где всплеск активности, какие источники доминируют или какие записи относятся к повышенному риску.</p>
-                </article>
-
-                <article class="process-card">
-                    <div class="process-index">2</div>
-                    <h3>Открыть фокусный раздел</h3>
-                    <p>Аналитический раздел показывает один показатель, его контекст и два блока интерпретации без лишних отвлечений.</p>
-                </article>
-
-                <article class="process-card">
-                    <div class="process-index">3</div>
-                    <h3>Считать вывод</h3>
-                    <p>Пользователь видит не только число, но и подборку записей, источников, аккаунтов или блокировок, связанных с ним.</p>
-                </article>
-
-                <article class="process-card">
-                    <div class="process-index">4</div>
-                    <h3>Вернуться в рабочий режим</h3>
-                    <p>После интерпретации результата можно сразу перейти обратно в оперативную панель и наблюдать ситуацию дальше.</p>
-                </article>
-            </div>
-        </section>
-
-        <section>
-            <div class="section-head">
-                <div>
-                    <div class="eyebrow">Что показывает аналитика</div>
-                    <h2>Метрики и выводы привязаны к задачам пользователя</h2>
-                </div>
-                <p>
-                    Аналитический раздел не дублирует оперативную панель. Он помогает интерпретировать данные:
-                    показывает, что означает метрика, какие выводы по ней можно сделать и какой следующий раздел открыть.
-                </p>
-            </div>
-
-            <div class="info-grid">
-                <article class="info-card">
-                    <h3>Что означает метрика</h3>
-                    <div class="bullet-list">
-                        <div class="bullet-item">Показатель всегда связан либо с текущей выборкой, либо с конкретным временным интервалом: последний час или последние 10 минут.</div>
-                        <div class="bullet-item">Абсолютные показатели описывают накопленную выборку backend, а интервальные показывают короткие окна наблюдения и не должны смешиваться при интерпретации.</div>
-                        <div class="bullet-item">Значение строится на основе backend-агрегации событий, уже приведенных к единой модели данных.</div>
-                        <div class="bullet-item">Каждый аналитический раздел показывает число, контекстные показатели и подборку связанных записей.</div>
-                    </div>
-                </article>
-
-                <article class="info-card">
-                    <h3>Какой вывод можно сделать</h3>
-                    <div class="bullet-list">
-                        <div class="bullet-item">Понять, где сосредоточены инциденты и какие IP-источники или учетные записи фигурируют чаще других.</div>
-                        <div class="bullet-item">Увидеть, какой тип событий или журнал доминирует в текущей картине данных.</div>
-                        <div class="bullet-item">Перейти обратно в оперативную панель уже с понятным аналитическим контекстом, а не с сырым потоком записей.</div>
-                    </div>
-                </article>
-            </div>
-        </section>
-
-        <section>
-            <div class="section-head">
-                <div>
-                    <div class="eyebrow">Источник данных и ограничения</div>
-                    <h2>Почему аналитика заслуживает доверия и где ее границы</h2>
-                </div>
-                <p>
-                    Доказательный слой важен не меньше, чем сами графики и списки:
-                    пользователь должен понимать, откуда пришли данные и где заканчивается применимость выводов.
-                </p>
-            </div>
-
-            <div class="info-grid">
-                <article class="info-card">
-                    <h3>Откуда берутся данные</h3>
-                    <div class="bullet-list">
-                        <div class="bullet-item">Аналитика строится на событиях аутентификации и записях журналов безопасности, поступающих в backend.</div>
-                        <div class="bullet-item">Backend нормализует поля, классифицирует события по типам активности и сохраняет результат в SQLite.</div>
-                        <div class="bullet-item">Веб-интерфейс получает агрегаты и списки по API, а оперативная панель дополнительно использует WebSocket для потока событий в реальном времени.</div>
-                    </div>
-                </article>
-
-                <article class="info-card">
-                    <h3>Какие ограничения учитывать</h3>
-                    <div class="bullet-list">
-                        <div class="bullet-item">Полнота аналитики зависит от того, насколько информативны исходные журналы и какие поля реально присутствуют в записях.</div>
-                        <div class="bullet-item">Географический вывод может быть приблизительным, если известна только страна или неполный контекст IP-адреса.</div>
-                        <div class="bullet-item">Cyber Vis ориентирован на визуализацию и первичный анализ, а не на роль полноценной промышленной SIEM-системы.</div>
-                    </div>
-                </article>
-            </div>
-        </section>
-
-        <section>
-            <div class="section-head">
-                <div>
-                    <div class="eyebrow">Сценарий аналитика</div>
-                    <h2>Короткая цепочка работы с инцидентом</h2>
-                </div>
-                <p>
-                    Ниже зафиксирован типовой маршрут, который показывает связь аналитических разделов
-                    с реальной задачей мониторинга и разбора событий безопасности.
-                </p>
-            </div>
-
-            <div class="process-grid">
-                <article class="process-card">
-                    <div class="process-index">1</div>
-                    <h3>Видит всплеск</h3>
-                    <p>Пользователь замечает рост событий или высокий риск на оперативной панели и переходит в аналитический раздел.</p>
-                </article>
-
-                <article class="process-card">
-                    <div class="process-index">2</div>
-                    <h3>Ищет источник</h3>
-                    <p>Открывает раздел по IP, учетным записям или источникам журналов, чтобы понять, где сосредоточена активность.</p>
-                </article>
-
-                <article class="process-card">
-                    <div class="process-index">3</div>
-                    <h3>Анализирует динамику</h3>
-                    <p>Смотрит временной интервал, доминирующий тип события и подборку связанных записей для интерпретации метрики.</p>
-                </article>
-
-                <article class="process-card">
-                    <div class="process-index">4</div>
-                    <h3>Проверяет блокировки</h3>
-                    <p>Сопоставляет вывод с реакцией системы, уточняет структуру событий и возвращается к оперативной панели.</p>
-                </article>
-            </div>
-        </section>
-
-        <section>
-            <div class="section-head">
-                <div>
-                    <div class="eyebrow">Связанные разделы</div>
-                    <h2>Переходы без конкурирующих маршрутов</h2>
-                </div>
-                <p>
-                    Аналитика встроена в общую иерархию продукта: обзор объясняет систему, оперативная панель показывает ситуацию сейчас,
-                    а архитектурный раздел закрепляет доверие к источнику данных и механике обработки.
-                </p>
-            </div>
-
-            <div class="cta-grid">
-                <a class="cta-card" href="index.html">
-                    <h3>К обзору системы</h3>
-                    <p>Вернуться к главной странице комплекса, где собраны роль продукта, ценность и основные маршруты первого уровня.</p>
-                    <span class="stat-action">Открыть обзор</span>
-                </a>
-
-                <a class="cta-card" href="monitor.html">
-                    <h3>К оперативной панели</h3>
-                    <p>Перейти в основной рабочий режим и наблюдать поток событий, карту, блокировки и ключевые показатели в реальном времени.</p>
-                    <span class="stat-action">Открыть панель</span>
-                </a>
-
-                <a class="cta-card" href="system.html">
-                    <h3>К архитектуре системы</h3>
-                    <p>Посмотреть, откуда берутся данные, как они проходят через backend и каким образом попадают в веб-интерфейс.</p>
-                    <span class="stat-action">Открыть архитектуру</span>
-                </a>
+            <div class="button-row analytics-bottom-actions">
+                <a class="button primary" href="monitor.html">Перейти в оперативную панель</a>
+                <a class="ghost-button" href="index.html">Вернуться к обзору системы</a>
             </div>
         </section>
     </div>
