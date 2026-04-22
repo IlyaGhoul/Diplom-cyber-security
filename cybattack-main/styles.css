@@ -28,6 +28,9 @@
     --radius-md: 18px;
     --radius-sm: 14px;
     --content-width: 1320px;
+    --space-section: clamp(34px, 5vw, 56px);
+    --space-block: clamp(20px, 3vw, 28px);
+    --space-card: clamp(22px, 3vw, 30px);
     --mono: "JetBrains Mono", "Consolas", "Courier New", monospace;
     --sans: "Manrope", "Segoe UI", sans-serif;
 }
@@ -44,7 +47,7 @@ html {
 
 body {
     min-height: 100vh;
-    padding: 28px;
+    padding: 34px;
     color: var(--text);
     font-family: var(--sans);
     background:
@@ -69,6 +72,7 @@ select {
 .page-shell {
     max-width: var(--content-width);
     margin: 0 auto;
+    padding-bottom: 24px;
 }
 
 .page-shell.page-overview,
@@ -102,16 +106,16 @@ select {
 .site-nav {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 14px;
     position: sticky;
     top: 18px;
     z-index: 24;
-    padding: 12px;
+    padding: 14px;
     border-radius: 999px;
     border: 1px solid rgba(148, 163, 184, 0.16);
     background: rgba(8, 17, 31, 0.78);
     backdrop-filter: blur(18px);
-    margin-bottom: 18px;
+    margin-bottom: 24px;
 }
 
 .page-path {
@@ -119,7 +123,7 @@ select {
     flex-wrap: wrap;
     align-items: center;
     gap: 10px;
-    margin-bottom: 18px;
+    margin-bottom: 22px;
     color: var(--muted);
     font-size: 0.88rem;
 }
@@ -180,8 +184,8 @@ select {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 18px;
-    margin-bottom: 22px;
+    gap: 22px;
+    margin-bottom: 32px;
 }
 
 .page-status-badge {
@@ -268,8 +272,7 @@ select {
 .hero {
     display: grid;
     grid-template-columns: minmax(0, 1.4fr) minmax(300px, 0.8fr);
-    gap: 18px;
-    margin-bottom: 24px;
+    gap: var(--space-block);
 }
 
 .hero.hero-compact {
@@ -280,7 +283,7 @@ select {
 .hero-side,
 .detail-hero {
     border-radius: var(--radius-xl);
-    padding: 30px;
+    padding: clamp(32px, 4vw, 42px);
 }
 
 .eyebrow {
@@ -325,7 +328,7 @@ select {
 .stat-foot {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 14px;
 }
 
 .hero-copy-compact {
@@ -333,18 +336,18 @@ select {
 }
 
 .hero-copy-compact .hero-actions {
-    margin-top: 22px;
+    margin-top: 26px;
 }
 
 .hero-benefits {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-    margin-top: 22px;
+    gap: 16px;
+    margin-top: 28px;
 }
 
 .hero-benefit {
-    padding: 18px;
+    padding: 20px;
     border-radius: var(--radius-md);
     background: rgba(15, 23, 42, 0.58);
     border: 1px solid rgba(148, 163, 184, 0.12);
@@ -482,7 +485,15 @@ select {
 .summary-layout {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: var(--space-section);
+}
+
+.summary-layout > section {
+    position: relative;
+}
+
+.summary-layout > section + section {
+    padding-top: 4px;
 }
 
 .feature-grid,
@@ -490,7 +501,7 @@ select {
 .process-grid,
 .context-grid {
     display: grid;
-    gap: 16px;
+    gap: 22px;
 }
 
 .feature-grid {
@@ -514,7 +525,7 @@ select {
 .info-card,
 .process-card,
 .context-card {
-    padding: 22px;
+    padding: var(--space-card);
     border-radius: var(--radius-lg);
     background: linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(15, 23, 42, 0.7));
     border: 1px solid rgba(148, 163, 184, 0.14);
@@ -574,12 +585,12 @@ select {
 .question-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px;
+    gap: 22px;
 }
 
 .question-card {
     min-height: 180px;
-    padding: 22px;
+    padding: var(--space-card);
     border-radius: var(--radius-lg);
     background: linear-gradient(180deg, rgba(15, 23, 42, 0.94), rgba(15, 23, 42, 0.72));
     border: 1px solid rgba(148, 163, 184, 0.14);
@@ -609,19 +620,19 @@ select {
 .diagram {
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 12px;
+    gap: 18px;
     align-items: center;
 }
 
 .diagram-node,
 .diagram-arrow {
-    min-height: 120px;
+    min-height: 132px;
     border-radius: var(--radius-lg);
     display: flex;
     align-items: center;
     justify-content: center;
     text-align: center;
-    padding: 18px;
+    padding: 22px;
 }
 
 .diagram-node {
@@ -656,11 +667,14 @@ select {
 .cta-grid {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 16px;
+    gap: 22px;
 }
 
 .cta-card {
-    padding: 22px;
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+    padding: var(--space-card);
     border-radius: var(--radius-lg);
     background: var(--surface-soft);
     border: 1px solid var(--border);
@@ -694,19 +708,20 @@ select {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 18px;
+    gap: 26px;
+    margin-bottom: 28px;
 }
 
 .section-head h2 {
-    font-size: 1.58rem;
+    font-size: 1.72rem;
     line-height: 1.1;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
 }
 
 .section-head p {
     color: var(--muted);
     max-width: 620px;
-    line-height: 1.55;
+    line-height: 1.66;
 }
 
 .stats-grid {
@@ -1037,7 +1052,7 @@ select {
 }
 
 .footer-note {
-    margin-top: 22px;
+    margin-top: 10px;
     color: var(--muted);
     font-size: 0.9rem;
     text-align: center;
@@ -1049,7 +1064,7 @@ select {
     align-items: center;
     justify-content: center;
     gap: 14px;
-    padding: 16px 20px;
+    padding: 18px 24px;
     border-radius: var(--radius-lg);
     background: rgba(15, 23, 42, 0.56);
     border: 1px solid rgba(148, 163, 184, 0.12);
@@ -1102,7 +1117,7 @@ select {
 
 @media (max-width: 860px) {
     body {
-        padding: 18px;
+        padding: 22px;
     }
 
     .site-nav {
@@ -1151,6 +1166,7 @@ select {
     .section-head {
         align-items: flex-start;
         flex-direction: column;
+        margin-bottom: 22px;
     }
 
     .hero h1,
@@ -1165,6 +1181,10 @@ select {
 }
 
 @media (max-width: 560px) {
+    body {
+        padding: 16px;
+    }
+
     .button,
     .ghost-button,
     .metric-back {
