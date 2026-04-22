@@ -840,7 +840,7 @@ select {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    min-height: 224px;
+    min-height: 248px;
     padding: 26px;
     border-radius: var(--radius-lg);
     background:
@@ -899,23 +899,11 @@ select {
     line-height: 1.56;
 }
 
-.analytics-focus-layout {
+.analytics-panel-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1.48fr) minmax(340px, 0.92fr);
-    gap: 24px;
-    align-items: start;
-}
-
-.analytics-detail-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(360px, 0.9fr);
-    gap: 24px;
-    align-items: start;
-}
-
-.analytics-side-stack {
-    display: grid;
-    gap: 24px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px;
+    align-items: stretch;
 }
 
 .analytics-panel {
@@ -931,8 +919,9 @@ select {
     box-shadow: 0 24px 58px rgba(2, 6, 23, 0.26);
 }
 
-.analytics-panel-primary {
-    min-height: 100%;
+.analytics-panel-equal {
+    min-height: 620px;
+    height: 100%;
 }
 
 .analytics-panel-head {
@@ -948,34 +937,28 @@ select {
     margin-top: 4px;
 }
 
-.analytics-panel-copy {
-    max-width: 58ch;
-    color: var(--muted);
-    line-height: 1.68;
-    font-size: 0.96rem;
-}
-
-.analytics-inline-stats {
+.analytics-panel-metrics {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
 }
 
-.analytics-inline-stat {
+.analytics-panel-metric {
     padding: 18px;
     border-radius: var(--radius-md);
     background: rgba(15, 23, 42, 0.52);
     border: 1px solid rgba(148, 163, 184, 0.12);
 }
 
-.analytics-inline-label {
+.analytics-panel-metric-label {
     display: block;
     margin-bottom: 8px;
     color: var(--muted);
-    font-size: 0.82rem;
+    font-size: 0.84rem;
+    line-height: 1.42;
 }
 
-.analytics-inline-value {
+.analytics-panel-metric-value {
     display: block;
     color: #f8fbff;
     font-size: 1.4rem;
@@ -985,12 +968,13 @@ select {
 
 .analytics-chart-shell {
     position: relative;
-    height: 272px;
-    min-height: 272px;
+    height: 320px;
+    min-height: 320px;
     padding: 18px 18px 12px;
     border-radius: var(--radius-lg);
     background: rgba(8, 17, 31, 0.58);
     border: 1px solid rgba(148, 163, 184, 0.12);
+    margin-top: auto;
 }
 
 .analytics-chart-shell canvas {
@@ -998,14 +982,9 @@ select {
     height: 100% !important;
 }
 
-.analytics-chart-shell-small {
-    height: 240px;
-    min-height: 240px;
-}
-
-.analytics-chart-shell-medium {
-    height: 256px;
-    min-height: 256px;
+.analytics-chart-shell-uniform {
+    height: 320px;
+    min-height: 320px;
 }
 
 .analytics-takeaway {
@@ -1523,8 +1502,7 @@ select {
     .context-grid,
     .stats-grid,
     .analytics-kpi-grid,
-    .analytics-inline-stats,
-    .analytics-change-grid,
+    .analytics-panel-metrics,
     .analytics-snapshot-grid {
         grid-template-columns: 1fr 1fr;
     }
@@ -1542,8 +1520,7 @@ select {
     .metric-hero-grid,
     .route-grid,
     .diagram,
-    .analytics-focus-layout,
-    .analytics-detail-grid,
+    .analytics-panel-grid,
     .feature-grid,
     .process-grid,
     .hero-benefits,
@@ -1600,8 +1577,7 @@ select {
     .insight-grid,
     .hero-benefits,
     .analytics-kpi-grid,
-    .analytics-inline-stats,
-    .analytics-change-grid,
+    .analytics-panel-metrics,
     .analytics-snapshot-grid,
     .question-grid,
     .feature-grid,
@@ -1664,14 +1640,15 @@ select {
     }
 
     .analytics-kpi-card,
-    .analytics-route-card {
+    .analytics-route-card,
+    .analytics-panel-equal {
         min-height: auto;
+        height: auto;
     }
 
     .analytics-chart-shell,
-    .analytics-chart-shell-small,
-    .analytics-chart-shell-medium {
-        height: 224px;
-        min-height: 224px;
+    .analytics-chart-shell-uniform {
+        height: 260px;
+        min-height: 260px;
     }
 }

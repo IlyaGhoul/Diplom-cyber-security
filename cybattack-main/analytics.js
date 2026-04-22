@@ -15,13 +15,6 @@
         }
     };
 
-    const escapeHtml = (value) => String(value ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;")
-        .replace(/'/g, "&#039;");
-
     const formatNumber = (value) => numberFormat.format(Number(value || 0));
 
     const formatDateTime = (value) => {
@@ -48,23 +41,12 @@
         return parsed.toLocaleDateString("ru-RU", {
             day: "2-digit",
             month: "short",
-            year: "numeric",
         });
     };
 
-    const formatShortTime = (value) => {
-        const parsed = value instanceof Date ? value : new Date(value);
-        if (Number.isNaN(parsed.getTime())) {
-            return "--:--";
-        }
+    const formatHour = (hour) => `${String(hour).padStart(2, "0")}:00`;
 
-        return parsed.toLocaleTimeString("ru-RU", {
-            hour: "2-digit",
-            minute: "2-digit",
-        });
-    };
-
-    const addHours = (date, hours) => new Date(date.getTime() + hours * 60 * 60 * 1000);
+    const formatHourBand = (hour) => `${formatHour(hour)}–${formatHour((hour + 1) % 24)}`;
 
     const startOfHour = (date) => {
         const bucket = new Date(date);
@@ -74,25 +56,10 @@
 
     const formatHourRange = (date) => {
         const start = startOfHour(date);
-        const end = addHours(start, 1);
-        return `${formatShortTime(start)}–${formatShortTime(end)}`;
+        return `${start.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}–${new Date(start.getTime() + 60 * 60 * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`;
     };
 
-    const formatHourLabel = (date) => {
-        const parsed = date instanceof Date ? date : new Date(date);
-        if (Number.isNaN(parsed.getTime())) {
-            return "нет данных";
-        }
-
-        return parsed.toLocaleString("ru-RU", {
-            day: "2-digit",
-            month: "short",
-            hour: "2-digit",
-            minute: "2-digit",
-        });
-    };
-
-    const compactLabel = (value, limit = 18) => {
+    const compactLabel = (value, limit = 20) => {
         const text = String(value || "нет данных").trim();
         return text.length > limit ? `${text.slice(0, limit - 1)}…` : text;
     };
@@ -135,7 +102,7 @@
     const formatLogSource = (value) => {
         const labels = {
             api_login: "API авторизации",
-            demo_security: "Демо-журнал безопасности",
+            demo_security: "Демо-журнал",
             manual_test: "Ручной тест",
             log_ingest: "Импорт журнала",
             windows_security: "Windows Security",
@@ -144,16 +111,25 @@
         return labels[value] || value || "Источник не указан";
     };
 
-    const formatAttackType = (value) => {
+    const formatClientType = (value) => {
         const labels = {
-            successful_login: "Успешный вход",
-            suspicious_success: "Подозрительный вход",
-            failed_login: "Ошибка авторизации",
-            brute_force: "Перебор паролей",
-            password_spraying: "Распыление паролей",
-            account_enumeration: "Перебор учетных записей",
+            desktop: "Десктопный клиент",
+            log_agent: "Агент журналов",
+            web: "Веб-клиент",
         };
-        return labels[value] || value || "Событие";
+        return labels[value] || value || "Не указан";
+    };
+
+    const getChannelLabel = (attempt) => {
+        if (attempt?.client_type) {
+            return formatClientType(attempt.client_type);
+        }
+
+        if (attempt?.log_source) {
+            return formatLogSource(attempt.log_source);
+        }
+
+        return "Не указано";
     };
 
     const pickTopItem = (items, field) => (
@@ -161,6 +137,11 @@
             ? [...items].sort((left, right) => Number(right?.[field] ?? 0) - Number(left?.[field] ?? 0))[0]
             : null
     );
+
+    const getCssValue = (name, fallback) => {
+        const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        return value || fallback;
+    };
 
     const getLatestAttemptDate = (attempts) => {
         const parsed = (Array.isArray(attempts) ? attempts : [])
@@ -179,30 +160,62 @@
                 return;
             }
 
-            const hourStart = startOfHour(parsed).toISOString();
-            const current = buckets.get(hourStart) || {
+            const key = startOfHour(parsed).toISOString();
+            const item = buckets.get(key) || {
                 date: startOfHour(parsed),
                 total: 0,
                 failed: 0,
-                high: 0,
             };
 
-            current.total += 1;
-            current.failed += isFailedAttempt(attempt) ? 1 : 0;
-            current.high += isHighRiskAttempt(attempt) ? 1 : 0;
-            buckets.set(hourStart, current);
+            item.total += 1;
+            item.failed += isFailedAttempt(attempt) ? 1 : 0;
+            buckets.set(key, item);
         });
 
         const ordered = [...buckets.values()].sort((left, right) => left.date.getTime() - right.date.getTime());
-        const peak = pickTopItem(ordered, "total");
-
         return {
-            buckets: ordered,
-            labels: ordered.map((item) => formatHourLabel(item.date)),
+            items: ordered,
+            labels: ordered.map((item) => item.date.toLocaleString("ru-RU", {
+                day: "2-digit",
+                month: "short",
+                hour: "2-digit",
+                minute: "2-digit",
+            })),
             totals: ordered.map((item) => item.total),
             failed: ordered.map((item) => item.failed),
+            peak: pickTopItem(ordered, "total"),
+        };
+    };
+
+    const buildDaySeries = (attempts) => {
+        const buckets = new Map();
+
+        (Array.isArray(attempts) ? attempts : []).forEach((attempt) => {
+            const parsed = parseAttemptDate(attempt);
+            if (!parsed) {
+                return;
+            }
+
+            const bucketDate = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+            const key = bucketDate.toISOString();
+            const item = buckets.get(key) || {
+                date: bucketDate,
+                total: 0,
+                high: 0,
+            };
+
+            item.total += 1;
+            item.high += isHighRiskAttempt(attempt) ? 1 : 0;
+            buckets.set(key, item);
+        });
+
+        const ordered = [...buckets.values()].sort((left, right) => left.date.getTime() - right.date.getTime());
+        return {
+            items: ordered,
+            labels: ordered.map((item) => formatShortDate(item.date)),
+            totals: ordered.map((item) => item.total),
             high: ordered.map((item) => item.high),
-            peak,
+            peak: pickTopItem(ordered, "total"),
         };
     };
 
@@ -214,29 +227,24 @@
             counts.set(country, (counts.get(country) || 0) + 1);
         });
 
-        return [...counts.entries()]
+        const items = [...counts.entries()]
             .map(([label, count]) => ({ label, count }))
             .sort((left, right) => right.count - left.count)
             .slice(0, limit);
+
+        return {
+            items,
+            peak: items[0] || null,
+            totalCount: counts.size,
+        };
     };
 
-    const buildWindowComparison = (attempts, latestDate, windowHours = 1) => {
-        if (!latestDate) {
-            return {
-                current: { total: 0, failed: 0, high: 0 },
-                previous: { total: 0, failed: 0, high: 0 },
-                currentRange: "нет данных",
-                previousRange: "нет данных",
-            };
-        }
-
-        const windowMs = windowHours * 60 * 60 * 1000;
-        const currentStart = new Date(latestDate.getTime() - windowMs);
-        const previousStart = new Date(currentStart.getTime() - windowMs);
-
-        const buildCounter = () => ({ total: 0, failed: 0, high: 0 });
-        const current = buildCounter();
-        const previous = buildCounter();
+    const buildHoursSeries = (attempts) => {
+        const items = Array.from({ length: 24 }, (_, hour) => ({
+            hour,
+            label: formatHour(hour),
+            count: 0,
+        }));
 
         (Array.isArray(attempts) ? attempts : []).forEach((attempt) => {
             const parsed = parseAttemptDate(attempt);
@@ -244,24 +252,91 @@
                 return;
             }
 
-            const target = parsed > currentStart && parsed <= latestDate
-                ? current
-                : (parsed > previousStart && parsed <= currentStart ? previous : null);
+            items[parsed.getHours()].count += 1;
+        });
 
-            if (!target) {
+        const peak = pickTopItem(items, "count");
+        return {
+            items,
+            peak,
+            activeHours: items.filter((item) => item.count > 0).length,
+        };
+    };
+
+    const buildChannelsSeries = (attempts) => {
+        const counts = new Map();
+
+        (Array.isArray(attempts) ? attempts : []).forEach((attempt) => {
+            const label = getChannelLabel(attempt);
+            counts.set(label, (counts.get(label) || 0) + 1);
+        });
+
+        const items = [...counts.entries()]
+            .map(([label, count]) => ({ label, count }))
+            .sort((left, right) => right.count - left.count);
+
+        return {
+            items,
+            peak: items[0] || null,
+            totalCount: counts.size,
+        };
+    };
+
+    const buildCitiesSeries = (attempts, limit = 6) => {
+        const counts = new Map();
+
+        (Array.isArray(attempts) ? attempts : []).forEach((attempt) => {
+            const label = attempt?.city
+                ? `${attempt.city}, ${attempt.country || "страна не указана"}`
+                : (attempt?.country || "Неизвестно");
+
+            counts.set(label, (counts.get(label) || 0) + 1);
+        });
+
+        const items = [...counts.entries()]
+            .map(([label, count]) => ({ label, count }))
+            .sort((left, right) => right.count - left.count)
+            .slice(0, limit);
+
+        return {
+            items,
+            peak: items[0] || null,
+            totalCount: counts.size,
+        };
+    };
+
+    const buildWindowComparison = (attempts, latestDate, windowHours = 1) => {
+        if (!latestDate) {
+            return {
+                current: { total: 0 },
+                previous: { total: 0 },
+                currentRange: "нет данных",
+            };
+        }
+
+        const windowMs = windowHours * 60 * 60 * 1000;
+        const currentStart = new Date(latestDate.getTime() - windowMs);
+        const previousStart = new Date(currentStart.getTime() - windowMs);
+        const current = { total: 0 };
+        const previous = { total: 0 };
+
+        (Array.isArray(attempts) ? attempts : []).forEach((attempt) => {
+            const parsed = parseAttemptDate(attempt);
+            if (!parsed) {
                 return;
             }
 
-            target.total += 1;
-            target.failed += isFailedAttempt(attempt) ? 1 : 0;
-            target.high += isHighRiskAttempt(attempt) ? 1 : 0;
+            if (parsed > currentStart && parsed <= latestDate) {
+                current.total += 1;
+            } else if (parsed > previousStart && parsed <= currentStart) {
+                previous.total += 1;
+            }
         });
 
         return {
             current,
             previous,
-            currentRange: `${formatShortTime(currentStart)}–${formatShortTime(latestDate)}`,
-            previousRange: `${formatShortTime(previousStart)}–${formatShortTime(currentStart)}`,
+            currentRange: `${currentStart.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}–${latestDate.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`,
         };
     };
 
@@ -275,55 +350,13 @@
         }
 
         const diff = current - previous;
-        const percent = Math.round((diff / previous) * 100);
-
         if (diff === 0) {
-            return `без изменений к предыдущему окну`;
+            return "без изменений к предыдущему окну";
         }
 
+        const percent = Math.round((diff / previous) * 100);
         const sign = percent > 0 ? "+" : "";
         return `${sign}${percent}% к предыдущему окну`;
-    };
-
-    const renderAccountsList = (accounts) => {
-        const container = byId("accountsList");
-        if (!container) {
-            return;
-        }
-
-        const items = Array.isArray(accounts) ? accounts.slice(0, 5) : [];
-        if (items.length === 0) {
-            container.innerHTML = '<div class="analytics-empty">Подходящих учетных записей в текущей выборке нет.</div>';
-            return;
-        }
-
-        const maxValue = Math.max(...items.map((item) => Number(item?.total_events ?? 0)), 1);
-        container.innerHTML = items.map((item) => {
-            const width = Math.max(18, Math.round((Number(item?.total_events ?? 0) / maxValue) * 100));
-            return `
-                <article class="analytics-ranked-item">
-                    <div class="analytics-ranked-head">
-                        <div>
-                            <h3 class="analytics-ranked-title">${escapeHtml(item?.username || "не указано")}</h3>
-                            <p class="analytics-ranked-meta">
-                                ${formatNumber(item?.source_ips ?? 0)} IP-источников •
-                                ${formatNumber(item?.failed_events ?? 0)} неудачных •
-                                ${formatNumber(item?.successful_events ?? 0)} успешных
-                            </p>
-                        </div>
-                        <strong class="analytics-ranked-value">${formatNumber(item?.total_events ?? 0)}</strong>
-                    </div>
-                    <div class="analytics-ranked-bar">
-                        <span style="width: ${width}%"></span>
-                    </div>
-                </article>
-            `;
-        }).join("");
-    };
-
-    const getCssValue = (name, fallback) => {
-        const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-        return value || fallback;
     };
 
     const registerPeakPlugin = () => {
@@ -332,7 +365,7 @@
         }
 
         Chart.register({
-            id: "cyberVisPeakLabel",
+            id: "cyberVisTimelinePeak",
             afterDatasetsDraw(chart) {
                 if (chart.canvas?.id !== "activityTimelineChart") {
                     return;
@@ -357,41 +390,26 @@
                 }
 
                 const ctx = chart.ctx;
-                const peakValue = dataset.data[peakIndex];
-                const label = `пик ${peakValue}`;
+                const label = `пик ${dataset.data[peakIndex]}`;
+                const width = ctx.measureText(label).width + 18;
+                const height = 28;
+                const x = point.x - width / 2;
+                const y = point.y - 42;
 
                 ctx.save();
                 ctx.font = "700 12px Manrope, sans-serif";
-                const textWidth = ctx.measureText(label).width;
-                const boxWidth = textWidth + 18;
-                const boxHeight = 28;
-                const x = point.x - boxWidth / 2;
-                const y = point.y - 42;
-
                 ctx.fillStyle = "rgba(8, 17, 31, 0.92)";
                 ctx.strokeStyle = getCssValue("--accent", "#38bdf8");
                 ctx.lineWidth = 1;
                 ctx.beginPath();
                 if (typeof ctx.roundRect === "function") {
-                    ctx.roundRect(x, y, boxWidth, boxHeight, 999);
-                } else {
-                    const radius = 14;
-                    ctx.moveTo(x + radius, y);
-                    ctx.lineTo(x + boxWidth - radius, y);
-                    ctx.quadraticCurveTo(x + boxWidth, y, x + boxWidth, y + radius);
-                    ctx.lineTo(x + boxWidth, y + boxHeight - radius);
-                    ctx.quadraticCurveTo(x + boxWidth, y + boxHeight, x + boxWidth - radius, y + boxHeight);
-                    ctx.lineTo(x + radius, y + boxHeight);
-                    ctx.quadraticCurveTo(x, y + boxHeight, x, y + boxHeight - radius);
-                    ctx.lineTo(x, y + radius);
-                    ctx.quadraticCurveTo(x, y, x + radius, y);
+                    ctx.roundRect(x, y, width, height, 999);
                 }
                 ctx.fill();
                 ctx.stroke();
-
                 ctx.fillStyle = "#e8f1fb";
                 ctx.textBaseline = "middle";
-                ctx.fillText(label, x + 9, y + boxHeight / 2);
+                ctx.fillText(label, x + 9, y + height / 2);
                 ctx.restore();
             },
         });
@@ -434,7 +452,6 @@
                         tension: 0.35,
                         borderWidth: 3,
                         pointRadius: 3,
-                        pointHoverRadius: 5,
                     },
                     {
                         label: "Неудачные",
@@ -445,17 +462,12 @@
                         borderWidth: 2,
                         borderDash: [6, 5],
                         pointRadius: 2,
-                        pointHoverRadius: 4,
                     },
                 ],
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                interaction: {
-                    mode: "index",
-                    intersect: false,
-                },
                 plugins: {
                     legend: {
                         labels: {
@@ -464,13 +476,6 @@
                             boxWidth: 12,
                             boxHeight: 12,
                         },
-                    },
-                    tooltip: {
-                        backgroundColor: "rgba(8, 17, 31, 0.96)",
-                        titleColor: "#f8fbff",
-                        bodyColor: "#d8ebfb",
-                        borderColor: "rgba(56, 189, 248, 0.22)",
-                        borderWidth: 1,
                     },
                 },
                 scales: {
@@ -498,69 +503,74 @@
         });
     };
 
-    const renderAttackTypesChart = (attackTypes) => {
-        const colorsByType = {
-            successful_login: getCssValue("--success", "#22c55e"),
-            failed_login: getCssValue("--danger", "#ef4444"),
-            brute_force: getCssValue("--warning", "#f59e0b"),
-            password_spraying: getCssValue("--accent", "#38bdf8"),
-            suspicious_success: getCssValue("--violet", "#8b5cf6"),
-            account_enumeration: "#f97316",
-        };
-
-        const items = (Array.isArray(attackTypes) ? attackTypes : []).map((item) => ({
-            label: item?.label || formatAttackType(item?.key),
-            value: Number(item?.count ?? 0),
-            color: colorsByType[item?.key] || getCssValue("--accent", "#38bdf8"),
-        }));
-
-        updateChart("attackTypes", "attackTypesChart", {
-            type: "doughnut",
+    const renderDaysChart = (days) => {
+        updateChart("days", "daysChart", {
+            type: "bar",
             data: {
-                labels: items.map((item) => item.label),
-                datasets: [{
-                    data: items.map((item) => item.value),
-                    backgroundColor: items.map((item) => item.color),
-                    borderColor: "rgba(8, 17, 31, 0.88)",
-                    borderWidth: 4,
-                    hoverOffset: 6,
-                }],
+                labels: days.labels,
+                datasets: [
+                    {
+                        label: "Все события",
+                        data: days.totals,
+                        backgroundColor: "rgba(56, 189, 248, 0.78)",
+                        borderRadius: 10,
+                        borderSkipped: false,
+                    },
+                    {
+                        label: "Высокий риск",
+                        data: days.high,
+                        type: "line",
+                        borderColor: getCssValue("--danger", "#ef4444"),
+                        backgroundColor: "transparent",
+                        borderWidth: 2,
+                        tension: 0.35,
+                        pointRadius: 3,
+                    },
+                ],
             },
             options: {
                 responsive: true,
                 maintainAspectRatio: false,
-                cutout: "66%",
                 plugins: {
                     legend: {
-                        position: "bottom",
                         labels: {
                             color: "#cfe7fb",
-                            padding: 16,
                             usePointStyle: true,
-                            boxWidth: 10,
-                            boxHeight: 10,
                         },
                     },
-                    tooltip: {
-                        backgroundColor: "rgba(8, 17, 31, 0.96)",
-                        titleColor: "#f8fbff",
-                        bodyColor: "#d8ebfb",
-                        borderColor: "rgba(56, 189, 248, 0.22)",
-                        borderWidth: 1,
+                },
+                scales: {
+                    x: {
+                        ticks: {
+                            color: "#94a3b8",
+                        },
+                        grid: {
+                            color: "rgba(148, 163, 184, 0.08)",
+                        },
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            color: "#94a3b8",
+                            precision: 0,
+                        },
+                        grid: {
+                            color: "rgba(148, 163, 184, 0.12)",
+                        },
                     },
                 },
             },
         });
     };
 
-    const renderGeoChart = (countries) => {
+    const renderGeoChart = (series) => {
         updateChart("geo", "geoChart", {
             type: "bar",
             data: {
-                labels: countries.map((item) => item.label),
+                labels: series.items.map((item) => compactLabel(item.label, 20)),
                 datasets: [{
                     label: "События",
-                    data: countries.map((item) => item.count),
+                    data: series.items.map((item) => item.count),
                     backgroundColor: [
                         "rgba(56, 189, 248, 0.85)",
                         "rgba(99, 102, 241, 0.8)",
@@ -580,13 +590,6 @@
                 plugins: {
                     legend: {
                         display: false,
-                    },
-                    tooltip: {
-                        backgroundColor: "rgba(8, 17, 31, 0.96)",
-                        titleColor: "#f8fbff",
-                        bodyColor: "#d8ebfb",
-                        borderColor: "rgba(56, 189, 248, 0.22)",
-                        borderWidth: 1,
                     },
                 },
                 scales: {
@@ -613,74 +616,170 @@
         });
     };
 
-    const fillFallbackState = () => {
+    const renderHoursChart = (series) => {
+        updateChart("hours", "hoursChart", {
+            type: "bar",
+            data: {
+                labels: series.items.map((item) => item.label),
+                datasets: [{
+                    label: "События",
+                    data: series.items.map((item) => item.count),
+                    backgroundColor: "rgba(139, 92, 246, 0.78)",
+                    borderRadius: 8,
+                    borderSkipped: false,
+                }],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false,
+                    },
+                },
+                scales: {
+                    x: {
+                        ticks: {
+                            color: "#94a3b8",
+                            maxRotation: 0,
+                            autoSkip: true,
+                            maxTicksLimit: 8,
+                        },
+                        grid: {
+                            color: "rgba(148, 163, 184, 0.08)",
+                        },
+                    },
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            color: "#94a3b8",
+                            precision: 0,
+                        },
+                        grid: {
+                            color: "rgba(148, 163, 184, 0.12)",
+                        },
+                    },
+                },
+            },
+        });
+    };
+
+    const renderChannelsChart = (series) => {
+        updateChart("channels", "channelsChart", {
+            type: "doughnut",
+            data: {
+                labels: series.items.map((item) => item.label),
+                datasets: [{
+                    data: series.items.map((item) => item.count),
+                    backgroundColor: [
+                        getCssValue("--accent", "#38bdf8"),
+                        getCssValue("--violet", "#8b5cf6"),
+                        getCssValue("--warning", "#f59e0b"),
+                        getCssValue("--success", "#22c55e"),
+                        getCssValue("--danger", "#ef4444"),
+                    ],
+                    borderColor: "rgba(8, 17, 31, 0.88)",
+                    borderWidth: 4,
+                }],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: "64%",
+                plugins: {
+                    legend: {
+                        position: "bottom",
+                        labels: {
+                            color: "#cfe7fb",
+                            padding: 16,
+                            usePointStyle: true,
+                            boxWidth: 10,
+                            boxHeight: 10,
+                        },
+                    },
+                },
+            },
+        });
+    };
+
+    const renderCitiesChart = (series) => {
+        updateChart("cities", "citiesChart", {
+            type: "bar",
+            data: {
+                labels: series.items.map((item) => compactLabel(item.label, 24)),
+                datasets: [{
+                    label: "События",
+                    data: series.items.map((item) => item.count),
+                    backgroundColor: "rgba(34, 197, 94, 0.78)",
+                    borderRadius: 10,
+                    borderSkipped: false,
+                }],
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                indexAxis: "y",
+                plugins: {
+                    legend: {
+                        display: false,
+                    },
+                },
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        ticks: {
+                            color: "#94a3b8",
+                            precision: 0,
+                        },
+                        grid: {
+                            color: "rgba(148, 163, 184, 0.12)",
+                        },
+                    },
+                    y: {
+                        ticks: {
+                            color: "#d8ebfb",
+                        },
+                        grid: {
+                            display: false,
+                        },
+                    },
+                },
+            },
+        });
+    };
+
+    const fillFallback = () => {
         setText("analyticsStatusCopy", "Backend недоступен");
-        setText("timelineTakeaway", "Не удалось получить выборку из backend.");
-        setText("attackTypesTakeaway", "Не удалось получить структуру потока.");
-        setText("geoTakeaway", "Не удалось получить распределение источников.");
-        setText("accountsTakeaway", "Не удалось получить список целевых учетных записей.");
     };
 
     const loadAnalytics = async () => {
-        const [stats, summary, chartData, attempts, blockedIps] = await Promise.all([
+        const [stats, attempts, blockedIps] = await Promise.all([
             fetchPayload("/api/stats", {}),
-            fetchPayload("/api/analytics/summary?limit=10", {
-                log_sources: [],
-                top_targeted_accounts: [],
-                top_attacker_ips: [],
-            }),
-            fetchPayload("/api/chart_data", {
-                total: {},
-                attack_types: [],
-            }),
             fetchPayload("/api/attempts?limit=120", []),
             fetchPayload("/api/blocked-ips", []),
         ]);
 
-        const hasData = Array.isArray(attempts) && attempts.length > 0;
-        if (!hasData) {
-            fillFallbackState();
+        if (!Array.isArray(attempts) || attempts.length === 0) {
+            fillFallback();
             return;
         }
 
         const latestAttempt = getLatestAttemptDate(attempts);
-        const topSource = pickTopItem(summary?.log_sources, "count");
-        const topAttackType = pickTopItem(chartData?.attack_types, "count");
-        const topCountry = buildTopCountries(attempts, 1)[0] || null;
-        const topAccount = pickTopItem(summary?.top_targeted_accounts, "total_events");
         const timeline = buildTimeline(attempts);
+        const days = buildDaySeries(attempts);
+        const countries = buildTopCountries(attempts, 6);
+        const hours = buildHoursSeries(attempts);
+        const channels = buildChannelsSeries(attempts);
+        const cities = buildCitiesSeries(attempts, 6);
         const comparison = buildWindowComparison(attempts, latestAttempt, 1);
-        const topCountries = buildTopCountries(attempts, 6);
 
         const totalEvents = Number(stats?.total_attempts ?? attempts.length);
         const successfulEvents = Number(stats?.successful ?? 0);
         const failedEvents = Number(stats?.failed ?? 0);
         const highRiskEvents = Number(stats?.high_severity ?? 0);
-        const hostileIps = Number(stats?.hostile_ips ?? 0);
         const blockedCount = Array.isArray(blockedIps) ? blockedIps.length : 0;
-        const dominantShare = totalEvents > 0 && topAttackType
-            ? Math.round((Number(topAttackType.count ?? 0) / totalEvents) * 100)
-            : 0;
 
         setText("analyticsStatusCopy", `Backend онлайн • ${formatDateTime(latestAttempt)}`);
-
-        setText("snapshotLastSeen", formatShortTime(latestAttempt));
-        setText("snapshotLastSeenCopy", formatShortDate(latestAttempt));
-        setText("snapshotPeakWindow", timeline.peak ? formatHourRange(timeline.peak.date) : "--");
-        setText(
-            "snapshotPeakCopy",
-            timeline.peak ? `${formatNumber(timeline.peak.total)} событий в пике` : "Пиковое окно не определено"
-        );
-        setText("snapshotSource", compactLabel(formatLogSource(topSource?.source), 18));
-        setText(
-            "snapshotSourceCopy",
-            topSource ? `${formatNumber(topSource.count)} записей в выборке` : "Источник не определен"
-        );
-        setText("snapshotDominant", compactLabel(topAttackType?.label || formatAttackType(topAttackType?.key), 18));
-        setText(
-            "snapshotDominantCopy",
-            topAttackType ? `${formatNumber(topAttackType.count)} событий` : "Тип не определен"
-        );
 
         setText("kpiTotalEvents", formatNumber(totalEvents));
         setText("kpiTotalMeta", "Вся доступная выборка backend");
@@ -688,72 +787,65 @@
 
         setText("kpiHighRisk", formatNumber(highRiskEvents));
         setText("kpiHighRiskMeta", "События high и critical");
-        setText("kpiHighRiskFoot", `${formatNumber(hostileIps)} hostile IP в выборке`);
+        setText("kpiHighRiskFoot", `${formatNumber(stats?.hostile_ips ?? 0)} hostile IP в выборке`);
 
         setText("kpiBlocked", formatNumber(blockedCount));
         setText("kpiBlockedMeta", blockedCount > 0 ? "Активные защитные меры" : "Блокировок сейчас нет");
-        setText("kpiBlockedFoot", blockedCount > 0 ? "Реакция backend зафиксирована" : "Система не держит активных блокировок");
+        setText("kpiBlockedFoot", blockedCount > 0 ? "Backend держит активные блокировки" : "Новых блокировок не зафиксировано");
 
         setText("kpiWindow", formatNumber(comparison.current.total));
         setText("kpiWindowMeta", `Окно ${comparison.currentRange}`);
         setText("kpiWindowFoot", describeDelta(comparison.current.total, comparison.previous.total, "событий"));
 
-        setText("timelineBadge", `Последнее окно: ${comparison.currentRange}`);
+        setText(
+            "timelineBadge",
+            timeline.peak ? `${formatNumber(timeline.peak.total)} событий в пике` : "Пик не определен"
+        );
         setText("timelinePeakValue", timeline.peak ? formatHourRange(timeline.peak.date) : "--");
-        setText("timelineFailedValue", formatNumber(comparison.current.failed));
-        setText("timelineRiskValue", formatNumber(comparison.current.high));
-        setText(
-            "timelineTakeaway",
-            timeline.peak
-                ? `Пик зафиксирован в интервале ${formatHourRange(timeline.peak.date)}: ${formatNumber(timeline.peak.total)} событий, из них ${formatNumber(timeline.peak.failed)} неудачных.`
-                : "Пиковый интервал пока не определен."
-        );
+        setText("timelineFailedValue", formatNumber(timeline.peak?.failed ?? 0));
 
         setText(
-            "attackTypesBadge",
-            topAttackType ? `${dominantShare}% потока занимает ${topAttackType.label || formatAttackType(topAttackType.key)}` : "Структура не определена"
+            "daysBadge",
+            days.peak ? `${formatShortDate(days.peak.date)} • ${formatNumber(days.peak.total)}` : "Нет данных"
         );
+        setText("daysPeakValue", days.peak ? formatShortDate(days.peak.date) : "--");
+        setText("daysActiveValue", formatNumber(days.items.length));
+
         setText(
-            "attackTypesTakeaway",
-            topAttackType
-                ? `Доминирует сценарий «${topAttackType.label || formatAttackType(topAttackType.key)}» — ${formatNumber(topAttackType.count)} событий из ${formatNumber(totalEvents)}.`
-                : "Доминирующий тип события не определен."
+            "geoBadge",
+            countries.peak ? `${compactLabel(countries.peak.label, 16)} • ${formatNumber(countries.peak.count)}` : "Нет данных"
         );
+        setText("geoTopValue", compactLabel(countries.peak?.label || "--", 18));
+        setText("geoCountValue", formatNumber(countries.totalCount));
 
-        setText("changeEventsValue", formatNumber(comparison.current.total));
-        setText("changeEventsCopy", describeDelta(comparison.current.total, comparison.previous.total, "событий"));
-        setText("changeFailedValue", formatNumber(comparison.current.failed));
-        setText("changeFailedCopy", describeDelta(comparison.current.failed, comparison.previous.failed, "неудачных входов"));
-        setText("changeRiskValue", formatNumber(comparison.current.high));
-        setText("changeRiskCopy", describeDelta(comparison.current.high, comparison.previous.high, "событий риска"));
-        setText("changeBlockedValue", formatNumber(blockedCount));
-        setText("changeBlockedCopy", blockedCount > 0 ? "Защитные меры активны" : "Новых блокировок не зафиксировано");
-
-        setText("geoBadge", topCountry ? `${topCountry.label} • ${formatNumber(topCountry.count)}` : "Страна не определена");
         setText(
-            "geoTakeaway",
-            topCountry
-                ? `Наибольшая активность идет из ${topCountry.label}: ${formatNumber(topCountry.count)} событий в текущей выборке.`
-                : "Распределение по странам не определено."
+            "hoursBadge",
+            hours.peak ? `${formatHourBand(hours.peak.hour)} • ${formatNumber(hours.peak.count)}` : "Нет данных"
         );
+        setText("hoursPeakValue", hours.peak ? formatHourBand(hours.peak.hour) : "--");
+        setText("hoursRangeValue", formatNumber(hours.activeHours));
 
-        setText("accountsBadge", topAccount ? `${topAccount.username} • ${formatNumber(topAccount.total_events)}` : "Нет выраженного лидера");
+        const channelShare = channels.peak ? Math.round((channels.peak.count / attempts.length) * 100) : 0;
         setText(
-            "accountsTakeaway",
-            topAccount
-                ? `Чаще других фигурирует учетная запись ${topAccount.username}: ${formatNumber(topAccount.total_events)} событий с ${formatNumber(topAccount.source_ips)} IP-источников.`
-                : "Выраженного целевого аккаунта в выборке нет."
+            "channelsBadge",
+            channels.peak ? `${compactLabel(channels.peak.label, 16)} • ${channelShare}%` : "Нет данных"
         );
+        setText("channelsTopValue", compactLabel(channels.peak?.label || "--", 18));
+        setText("channelsCountValue", formatNumber(channels.totalCount));
 
-        setText("routeRiskMeta", `${formatNumber(highRiskEvents)} событий`);
-        setText("routeSourceMeta", `${formatNumber(stats?.unique_ips ?? 0)} источников`);
-        setText("routeAccountsMeta", `${formatNumber(stats?.unique_users ?? 0)} аккаунтов`);
-        setText("routeWindowMeta", `${formatNumber(comparison.current.total)} событий`);
+        setText(
+            "citiesBadge",
+            cities.peak ? `${compactLabel(cities.peak.label, 16)} • ${formatNumber(cities.peak.count)}` : "Нет данных"
+        );
+        setText("citiesTopValue", compactLabel(cities.peak?.label || "--", 18));
+        setText("citiesCountValue", formatNumber(cities.totalCount));
 
-        renderAccountsList(summary?.top_targeted_accounts);
         renderTimelineChart(timeline);
-        renderAttackTypesChart(chartData?.attack_types || []);
-        renderGeoChart(topCountries);
+        renderDaysChart(days);
+        renderGeoChart(countries);
+        renderHoursChart(hours);
+        renderChannelsChart(channels);
+        renderCitiesChart(cities);
     };
 
     window.addEventListener("load", () => {

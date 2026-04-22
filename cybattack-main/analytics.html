@@ -70,113 +70,165 @@
             </div>
         </section>
 
-        <section class="analytics-focus-layout">
-            <article class="analytics-panel surface analytics-panel-primary">
-                <div class="analytics-panel-head">
-                    <div>
-                        <div class="eyebrow">Когда был всплеск</div>
-                        <h2>Динамика событий по времени</h2>
-                    </div>
-                    <span class="mini-badge" id="timelineBadge">Последнее окно еще не рассчитано</span>
+        <section aria-labelledby="analyticsSlices">
+            <div class="section-head section-head-compact">
+                <div>
+                    <div class="eyebrow">Ключевые срезы</div>
+                    <h2 id="analyticsSlices">Аналитические блоки</h2>
                 </div>
+            </div>
 
-                <div class="analytics-inline-stats">
-                    <div class="analytics-inline-stat">
-                        <span class="analytics-inline-label">Пиковый интервал</span>
-                        <strong class="analytics-inline-value" id="timelinePeakValue">--</strong>
-                    </div>
-                    <div class="analytics-inline-stat">
-                        <span class="analytics-inline-label">Неудачные входы</span>
-                        <strong class="analytics-inline-value" id="timelineFailedValue">0</strong>
-                    </div>
-                    <div class="analytics-inline-stat">
-                        <span class="analytics-inline-label">Высокий риск</span>
-                        <strong class="analytics-inline-value" id="timelineRiskValue">0</strong>
-                    </div>
-                </div>
-
-                <div class="analytics-chart-shell">
-                    <canvas id="activityTimelineChart" aria-label="Динамика событий по времени"></canvas>
-                </div>
-            </article>
-
-            <div class="analytics-side-stack">
-                <article class="analytics-panel surface">
+            <div class="analytics-panel-grid">
+                <article class="analytics-panel surface analytics-panel-equal">
                     <div class="analytics-panel-head">
                         <div>
-                            <div class="eyebrow">Какие события доминируют</div>
-                            <h2>Структура потока</h2>
+                            <div class="eyebrow">Когда был всплеск</div>
+                            <h2>Динамика событий по времени</h2>
                         </div>
-                        <span class="mini-badge" id="attackTypesBadge">Ожидание данных</span>
+                        <span class="mini-badge" id="timelineBadge">Ожидание данных</span>
                     </div>
 
-                    <div class="analytics-chart-shell analytics-chart-shell-small">
-                        <canvas id="attackTypesChart" aria-label="Структура потока событий"></canvas>
+                    <div class="analytics-panel-metrics">
+                        <div class="analytics-panel-metric">
+                            <span class="analytics-panel-metric-label">Пиковый интервал</span>
+                            <strong class="analytics-panel-metric-value" id="timelinePeakValue">--</strong>
+                        </div>
+                        <div class="analytics-panel-metric">
+                            <span class="analytics-panel-metric-label">Неудачных в пике</span>
+                            <strong class="analytics-panel-metric-value" id="timelineFailedValue">0</strong>
+                        </div>
+                    </div>
+
+                    <div class="analytics-chart-shell analytics-chart-shell-uniform">
+                        <canvas id="activityTimelineChart" aria-label="Динамика событий по времени"></canvas>
                     </div>
                 </article>
 
-                <article class="analytics-panel surface">
+                <article class="analytics-panel surface analytics-panel-equal">
                     <div class="analytics-panel-head">
                         <div>
-                            <div class="eyebrow">Что изменилось</div>
-                            <h2>Сигналы текущего окна</h2>
+                            <div class="eyebrow">По каким дням</div>
+                            <h2>Распределение по датам</h2>
+                        </div>
+                        <span class="mini-badge" id="daysBadge">Ожидание данных</span>
+                    </div>
+
+                    <div class="analytics-panel-metrics">
+                        <div class="analytics-panel-metric">
+                            <span class="analytics-panel-metric-label">Самый активный день</span>
+                            <strong class="analytics-panel-metric-value" id="daysPeakValue">--</strong>
+                        </div>
+                        <div class="analytics-panel-metric">
+                            <span class="analytics-panel-metric-label">Дней в выборке</span>
+                            <strong class="analytics-panel-metric-value" id="daysActiveValue">0</strong>
                         </div>
                     </div>
 
-                    <div class="analytics-change-grid">
-                        <div class="analytics-change-card" data-tone="accent">
-                            <span class="analytics-change-label">События</span>
-                            <strong class="analytics-change-value" id="changeEventsValue">0</strong>
-                            <span class="analytics-change-copy" id="changeEventsCopy">Ожидание данных</span>
+                    <div class="analytics-chart-shell analytics-chart-shell-uniform">
+                        <canvas id="daysChart" aria-label="Распределение событий по дням"></canvas>
+                    </div>
+                </article>
+
+                <article class="analytics-panel surface analytics-panel-equal">
+                    <div class="analytics-panel-head">
+                        <div>
+                            <div class="eyebrow">Откуда идет активность</div>
+                            <h2>Источники по странам</h2>
                         </div>
-                        <div class="analytics-change-card" data-tone="danger">
-                            <span class="analytics-change-label">Неудачные входы</span>
-                            <strong class="analytics-change-value" id="changeFailedValue">0</strong>
-                            <span class="analytics-change-copy" id="changeFailedCopy">Ожидание данных</span>
+                        <span class="mini-badge" id="geoBadge">Ожидание данных</span>
+                    </div>
+
+                    <div class="analytics-panel-metrics">
+                        <div class="analytics-panel-metric">
+                            <span class="analytics-panel-metric-label">Главная страна</span>
+                            <strong class="analytics-panel-metric-value" id="geoTopValue">--</strong>
                         </div>
-                        <div class="analytics-change-card" data-tone="warning">
-                            <span class="analytics-change-label">Высокий риск</span>
-                            <strong class="analytics-change-value" id="changeRiskValue">0</strong>
-                            <span class="analytics-change-copy" id="changeRiskCopy">Ожидание данных</span>
+                        <div class="analytics-panel-metric">
+                            <span class="analytics-panel-metric-label">Стран в выборке</span>
+                            <strong class="analytics-panel-metric-value" id="geoCountValue">0</strong>
                         </div>
-                        <div class="analytics-change-card" data-tone="violet">
-                            <span class="analytics-change-label">Блокировки</span>
-                            <strong class="analytics-change-value" id="changeBlockedValue">0</strong>
-                            <span class="analytics-change-copy" id="changeBlockedCopy">Ожидание данных</span>
+                    </div>
+
+                    <div class="analytics-chart-shell analytics-chart-shell-uniform">
+                        <canvas id="geoChart" aria-label="Источники активности по странам"></canvas>
+                    </div>
+                </article>
+
+                <article class="analytics-panel surface analytics-panel-equal">
+                    <div class="analytics-panel-head">
+                        <div>
+                            <div class="eyebrow">В какие часы</div>
+                            <h2>Активные часы суток</h2>
                         </div>
+                        <span class="mini-badge" id="hoursBadge">Ожидание данных</span>
+                    </div>
+
+                    <div class="analytics-panel-metrics">
+                        <div class="analytics-panel-metric">
+                            <span class="analytics-panel-metric-label">Пиковый час</span>
+                            <strong class="analytics-panel-metric-value" id="hoursPeakValue">--</strong>
+                        </div>
+                        <div class="analytics-panel-metric">
+                            <span class="analytics-panel-metric-label">Активных часов</span>
+                            <strong class="analytics-panel-metric-value" id="hoursRangeValue">0</strong>
+                        </div>
+                    </div>
+
+                    <div class="analytics-chart-shell analytics-chart-shell-uniform">
+                        <canvas id="hoursChart" aria-label="Распределение активности по часам"></canvas>
+                    </div>
+                </article>
+
+                <article class="analytics-panel surface analytics-panel-equal">
+                    <div class="analytics-panel-head">
+                        <div>
+                            <div class="eyebrow">Как поступают данные</div>
+                            <h2>Каналы поступления событий</h2>
+                        </div>
+                        <span class="mini-badge" id="channelsBadge">Ожидание данных</span>
+                    </div>
+
+                    <div class="analytics-panel-metrics">
+                        <div class="analytics-panel-metric">
+                            <span class="analytics-panel-metric-label">Главный канал</span>
+                            <strong class="analytics-panel-metric-value" id="channelsTopValue">--</strong>
+                        </div>
+                        <div class="analytics-panel-metric">
+                            <span class="analytics-panel-metric-label">Каналов в выборке</span>
+                            <strong class="analytics-panel-metric-value" id="channelsCountValue">0</strong>
+                        </div>
+                    </div>
+
+                    <div class="analytics-chart-shell analytics-chart-shell-uniform">
+                        <canvas id="channelsChart" aria-label="Каналы поступления событий"></canvas>
+                    </div>
+                </article>
+
+                <article class="analytics-panel surface analytics-panel-equal">
+                    <div class="analytics-panel-head">
+                        <div>
+                            <div class="eyebrow">Где концентрируется поток</div>
+                            <h2>Города и точки активности</h2>
+                        </div>
+                        <span class="mini-badge" id="citiesBadge">Ожидание данных</span>
+                    </div>
+
+                    <div class="analytics-panel-metrics">
+                        <div class="analytics-panel-metric">
+                            <span class="analytics-panel-metric-label">Главная точка</span>
+                            <strong class="analytics-panel-metric-value" id="citiesTopValue">--</strong>
+                        </div>
+                        <div class="analytics-panel-metric">
+                            <span class="analytics-panel-metric-label">Точек в выборке</span>
+                            <strong class="analytics-panel-metric-value" id="citiesCountValue">0</strong>
+                        </div>
+                    </div>
+
+                    <div class="analytics-chart-shell analytics-chart-shell-uniform">
+                        <canvas id="citiesChart" aria-label="Города и точки активности"></canvas>
                     </div>
                 </article>
             </div>
-        </section>
-
-        <section class="analytics-detail-grid">
-            <article class="analytics-panel surface">
-                <div class="analytics-panel-head">
-                    <div>
-                        <div class="eyebrow">Откуда идет активность</div>
-                        <h2>Источники по странам</h2>
-                    </div>
-                    <span class="mini-badge" id="geoBadge">Ожидание данных</span>
-                </div>
-
-                <div class="analytics-chart-shell analytics-chart-shell-medium">
-                    <canvas id="geoChart" aria-label="Источники активности по странам"></canvas>
-                </div>
-            </article>
-
-            <article class="analytics-panel surface">
-                <div class="analytics-panel-head">
-                    <div>
-                        <div class="eyebrow">Какие учетные записи под ударом</div>
-                        <h2>Целевые аккаунты</h2>
-                    </div>
-                    <span class="mini-badge" id="accountsBadge">Ожидание данных</span>
-                </div>
-
-                <div class="analytics-ranked-list" id="accountsList">
-                    <div class="analytics-empty">Список будет заполнен после загрузки аналитической выборки.</div>
-                </div>
-            </article>
         </section>
     </div>
 </body>
