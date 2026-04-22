@@ -120,6 +120,14 @@
         return labels[value] || value || "Не указан";
     };
 
+    const formatServiceName = (value) => {
+        const labels = {
+            sshd: "SSH / sshd",
+            windows_security: "Windows Security",
+        };
+        return labels[value] || value || "Сервис не указан";
+    };
+
     const getChannelLabel = (attempt) => {
         if (attempt?.client_type) {
             return formatClientType(attempt.client_type);
@@ -130,6 +138,22 @@
         }
 
         return "Не указано";
+    };
+
+    const getContextLabel = (attempt) => {
+        if (attempt?.service_name) {
+            return formatServiceName(attempt.service_name);
+        }
+
+        if (attempt?.client_type) {
+            return `Интерактивный поток / ${formatClientType(attempt.client_type)}`;
+        }
+
+        if (attempt?.log_source) {
+            return `Журнал / ${formatLogSource(attempt.log_source)}`;
+        }
+
+        return "Неопределённый контекст";
     };
 
     const pickTopItem = (items, field) => (
@@ -282,14 +306,11 @@
         };
     };
 
-    const buildCitiesSeries = (attempts, limit = 6) => {
+    const buildContextsSeries = (attempts, limit = 6) => {
         const counts = new Map();
 
         (Array.isArray(attempts) ? attempts : []).forEach((attempt) => {
-            const label = attempt?.city
-                ? `${attempt.city}, ${attempt.country || "страна не указана"}`
-                : (attempt?.country || "Неизвестно");
-
+            const label = getContextLabel(attempt);
             counts.set(label, (counts.get(label) || 0) + 1);
         });
 
@@ -702,15 +723,15 @@
         });
     };
 
-    const renderCitiesChart = (series) => {
-        updateChart("cities", "citiesChart", {
+    const renderContextsChart = (series) => {
+        updateChart("contexts", "contextsChart", {
             type: "bar",
             data: {
                 labels: series.items.map((item) => compactLabel(item.label, 24)),
                 datasets: [{
                     label: "События",
                     data: series.items.map((item) => item.count),
-                    backgroundColor: "rgba(34, 197, 94, 0.78)",
+                    backgroundColor: "rgba(16, 185, 129, 0.78)",
                     borderRadius: 10,
                     borderSkipped: false,
                 }],
@@ -770,7 +791,7 @@
         const countries = buildTopCountries(attempts, 6);
         const hours = buildHoursSeries(attempts);
         const channels = buildChannelsSeries(attempts);
-        const cities = buildCitiesSeries(attempts, 6);
+        const contexts = buildContextsSeries(attempts, 6);
         const comparison = buildWindowComparison(attempts, latestAttempt, 1);
 
         const totalEvents = Number(stats?.total_attempts ?? attempts.length);
@@ -834,18 +855,18 @@
         setText("channelsCountValue", formatNumber(channels.totalCount));
 
         setText(
-            "citiesBadge",
-            cities.peak ? `${compactLabel(cities.peak.label, 16)} • ${formatNumber(cities.peak.count)}` : "Нет данных"
+            "contextsBadge",
+            contexts.peak ? `${compactLabel(contexts.peak.label, 16)} • ${formatNumber(contexts.peak.count)}` : "Нет данных"
         );
-        setText("citiesTopValue", compactLabel(cities.peak?.label || "--", 18));
-        setText("citiesCountValue", formatNumber(cities.totalCount));
+        setText("contextsTopValue", compactLabel(contexts.peak?.label || "--", 18));
+        setText("contextsCountValue", formatNumber(contexts.totalCount));
 
         renderTimelineChart(timeline);
         renderDaysChart(days);
         renderGeoChart(countries);
         renderHoursChart(hours);
         renderChannelsChart(channels);
-        renderCitiesChart(cities);
+        renderContextsChart(contexts);
     };
 
     window.addEventListener("load", () => {
