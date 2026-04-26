@@ -102,15 +102,18 @@
             flex: 0 0 auto;
         }
 
-        .signal-stage {
+        .monitor-route-grid {
             display: grid;
-            grid-template-columns: minmax(0, 1.45fr) repeat(3, minmax(0, 1fr));
+            grid-template-columns: repeat(3, minmax(0, 1fr));
             gap: 16px;
             margin-top: 26px;
         }
 
-        .signal-primary,
-        .signal-card {
+        .monitor-route-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 18px;
             border-radius: 18px;
             border: 1px solid rgba(148, 163, 184, 0.14);
             background:
@@ -118,17 +121,19 @@
                 radial-gradient(circle at top right, rgba(56, 189, 248, 0.1), transparent 34%);
             padding: 20px 22px;
             min-width: 0;
+            min-height: 190px;
+            transition: transform 0.22s ease, border-color 0.22s ease, background 0.22s ease;
         }
 
-        .signal-primary {
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            gap: 18px;
+        .monitor-route-card:hover {
+            transform: translateY(-3px);
+            border-color: rgba(56, 189, 248, 0.28);
+            background:
+                linear-gradient(180deg, rgba(9, 19, 34, 0.98), rgba(15, 23, 42, 0.82)),
+                radial-gradient(circle at top right, rgba(56, 189, 248, 0.14), transparent 34%);
         }
 
-        .signal-primary-kicker,
-        .signal-card-label {
+        .monitor-route-kicker {
             display: inline-flex;
             align-items: center;
             gap: 8px;
@@ -139,8 +144,7 @@
             text-transform: uppercase;
         }
 
-        .signal-primary-kicker::before,
-        .signal-card-label::before {
+        .monitor-route-kicker::before {
             content: "";
             width: 10px;
             height: 10px;
@@ -149,79 +153,35 @@
             box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.12);
         }
 
-        .signal-primary h2 {
-            font-size: clamp(1.5rem, 2.5vw, 2.25rem);
-            line-height: 1.08;
+        .monitor-route-title {
+            display: block;
+            font-size: clamp(1.2rem, 2vw, 1.55rem);
+            line-height: 1.15;
             color: #f8fbff;
+            font-weight: 700;
         }
 
-        .signal-primary p {
+        .monitor-route-copy {
             margin: 0;
-            max-width: 56ch;
             color: #cbd5e1;
-            font-size: 0.96rem;
-            line-height: 1.6;
+            font-size: 0.92rem;
+            line-height: 1.55;
         }
 
-        .signal-primary-meta {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-
-        .signal-chip {
+        .monitor-route-action {
             display: inline-flex;
             align-items: center;
-            min-height: 38px;
-            padding: 0 14px;
-            border-radius: 999px;
-            border: 1px solid rgba(148, 163, 184, 0.16);
-            background: rgba(15, 23, 42, 0.58);
-            color: #dbeafe;
-            font-size: 0.83rem;
-            font-weight: 700;
-        }
-
-        .signal-chip.state-online {
-            border-color: rgba(34, 197, 94, 0.25);
-            color: #86efac;
-        }
-
-        .signal-chip.state-offline {
-            border-color: rgba(239, 68, 68, 0.26);
-            color: #fca5a5;
-        }
-
-        .signal-card {
-            display: flex;
-            flex-direction: column;
             justify-content: space-between;
-            gap: 14px;
-        }
-
-        .signal-card[data-tone="danger"] .signal-card-label {
-            color: #fca5a5;
-        }
-
-        .signal-card[data-tone="warning"] .signal-card-label {
-            color: #fcd34d;
-        }
-
-        .signal-card[data-tone="accent"] .signal-card-label {
-            color: #7dd3fc;
-        }
-
-        .signal-card-value {
-            font-size: clamp(1.18rem, 2vw, 1.65rem);
+            gap: 12px;
+            color: #dbeafe;
+            font-size: 0.86rem;
             font-weight: 700;
-            color: #f8fbff;
-            line-height: 1.15;
         }
 
-        .signal-card-copy {
-            color: var(--muted);
-            font-size: 0.9rem;
-            line-height: 1.5;
+        .monitor-route-action::after {
+            content: "→";
+            color: #7dd3fc;
+            font-size: 1rem;
         }
 
         .monitor-context {
@@ -396,6 +356,7 @@
             border-radius: 22px;
             padding: 32px;
             margin-bottom: 30px;
+            scroll-margin-top: 110px;
         }
 
         .section-secondary {
@@ -1028,6 +989,7 @@
 
         .section-divider {
             margin: 10px 0 24px;
+            scroll-margin-top: 110px;
         }
 
         @keyframes slideIn {
@@ -1046,12 +1008,8 @@
                 grid-template-columns: repeat(3, minmax(0, 1fr));
             }
 
-            .signal-stage {
+            .monitor-route-grid {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
-            }
-
-            .signal-primary {
-                grid-column: 1 / -1;
             }
 
             .primary-stats-grid {
@@ -1098,7 +1056,7 @@
             .primary-stats-grid,
             .secondary-stats-grid,
             .monitor-context,
-            .signal-stage,
+            .monitor-route-grid,
             .chart-info {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
             }
@@ -1133,7 +1091,7 @@
             .primary-stats-grid,
             .secondary-stats-grid,
             .monitor-context,
-            .signal-stage,
+            .monitor-route-grid,
             .chart-info {
                 grid-template-columns: 1fr;
             }
@@ -1174,35 +1132,27 @@
                 <a class="ghost-button" href="analytics.html">Открыть аналитику</a>
             </div>
 
-            <div class="signal-stage">
-                <article class="signal-primary">
-                    <div class="signal-primary-kicker">Оперативный сигнал</div>
-                    <h2 id="signalHeadline">Подключаюсь к потоку событий</h2>
-                    <p id="signalLead">Считываю текущее состояние потока.</p>
-                    <div class="signal-primary-meta">
-                        <span class="signal-chip" id="signalWindowChip">10 минут: --</span>
-                        <span class="signal-chip" id="signalLastEventChip">Последнее событие: --</span>
-                        <span class="signal-chip state-offline" id="signalSocketChip">WebSocket: офлайн</span>
-                    </div>
-                </article>
+            <div class="monitor-route-grid">
+                <a class="monitor-route-card" href="#primaryVisual">
+                    <span class="monitor-route-kicker">01 / Переход</span>
+                    <span class="monitor-route-title">Структура потока</span>
+                    <span class="monitor-route-copy">Главная диаграмма состава событий и соотношения типов активности.</span>
+                    <span class="monitor-route-action">Открыть блок</span>
+                </a>
 
-                <article class="signal-card" data-tone="danger">
-                    <div class="signal-card-label">Pressure</div>
-                    <div class="signal-card-value" id="signalPressureValue">--</div>
-                    <div class="signal-card-copy" id="signalPressureCopy">Текущий риск.</div>
-                </article>
+                <a class="monitor-route-card" href="#analyticsPeriod">
+                    <span class="monitor-route-kicker">02 / Переход</span>
+                    <span class="monitor-route-title">Срез за интервал</span>
+                    <span class="monitor-route-copy">Накопленные метрики выборки: события, учетные записи и уникальные IP.</span>
+                    <span class="monitor-route-action">Открыть блок</span>
+                </a>
 
-                <article class="signal-card" data-tone="warning">
-                    <div class="signal-card-label">Target</div>
-                    <div class="signal-card-value" id="signalTargetValue">--</div>
-                    <div class="signal-card-copy" id="signalTargetCopy">Главная цель.</div>
-                </article>
-
-                <article class="signal-card" data-tone="accent">
-                    <div class="signal-card-label">Source</div>
-                    <div class="signal-card-value" id="signalSourceValue">--</div>
-                    <div class="signal-card-copy" id="signalSourceCopy">Главный источник.</div>
-                </article>
+                <a class="monitor-route-card" href="#historyDetails">
+                    <span class="monitor-route-kicker">03 / Переход</span>
+                    <span class="monitor-route-title">История и реакция</span>
+                    <span class="monitor-route-copy">Архив событий, живая лента, блокировки и уточняющая аналитика.</span>
+                    <span class="monitor-route-action">Открыть блок</span>
+                </a>
             </div>
         </div>
 
