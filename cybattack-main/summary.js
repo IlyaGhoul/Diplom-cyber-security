@@ -35,11 +35,6 @@
 
     const bootOverviewEffects = () => {
         document.body.classList.add("overview-mode");
-        requestAnimationFrame(() => {
-            window.setTimeout(() => {
-                document.body.classList.add("overview-ready");
-            }, 260);
-        });
     };
 
     const buildSummaryHint = (stats) => {
