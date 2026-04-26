@@ -84,6 +84,29 @@
                         <span class="overview-telemetry-copy">каналов</span>
                     </article>
                 </div>
+
+                <div class="overview-threat-panel" aria-hidden="true">
+                    <div class="overview-threat-screen">
+                        <span class="overview-threat-grid"></span>
+                        <span class="overview-threat-ring ring-a"></span>
+                        <span class="overview-threat-ring ring-b"></span>
+                        <span class="overview-threat-core"></span>
+                        <span class="overview-threat-link link-a"></span>
+                        <span class="overview-threat-link link-b"></span>
+                        <span class="overview-threat-link link-c"></span>
+                        <span class="overview-threat-node node-a">RU</span>
+                        <span class="overview-threat-node node-b">NL</span>
+                        <span class="overview-threat-node node-c">US</span>
+                        <span class="overview-threat-ping ping-a"></span>
+                        <span class="overview-threat-ping ping-b"></span>
+                        <span class="overview-threat-ping ping-c"></span>
+                    </div>
+                    <div class="overview-threat-readouts">
+                        <span>Threat Mesh</span>
+                        <span>Live Pulse</span>
+                        <span>Geo Links</span>
+                    </div>
+                </div>
             </div>
         </section>
 
@@ -165,6 +188,9 @@
                     <span class="overview-route-label">Core View</span>
                     <h3>Оперативная панель</h3>
                     <p>Смотреть поток сейчас</p>
+                    <div class="overview-route-preview preview-monitor" aria-hidden="true">
+                        <span></span><span></span><span></span><span></span><span></span><span></span>
+                    </div>
                     <span class="overview-route-action">Войти</span>
                 </a>
 
@@ -172,6 +198,11 @@
                     <span class="overview-route-label">Deep Read</span>
                     <h3>Аналитика</h3>
                     <p>Разобрать источники и риск</p>
+                    <div class="overview-route-preview preview-analytics" aria-hidden="true">
+                        <span class="preview-donut"></span>
+                        <span class="preview-donut-hole"></span>
+                        <span class="preview-line"></span>
+                    </div>
                     <span class="overview-route-action">Открыть</span>
                 </a>
 
@@ -179,6 +210,14 @@
                     <span class="overview-route-label">Geo Layer</span>
                     <h3>Карта атак</h3>
                     <p>Открыть географию активности</p>
+                    <div class="overview-route-preview preview-map" aria-hidden="true">
+                        <span class="preview-map-grid"></span>
+                        <span class="preview-map-dot dot-1"></span>
+                        <span class="preview-map-dot dot-2"></span>
+                        <span class="preview-map-dot dot-3"></span>
+                        <span class="preview-map-arc arc-1"></span>
+                        <span class="preview-map-arc arc-2"></span>
+                    </div>
                     <span class="overview-route-action">Перейти</span>
                 </a>
             </div>

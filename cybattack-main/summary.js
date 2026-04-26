@@ -22,6 +22,17 @@
         badge.textContent = text;
     };
 
+    const bindOverviewParallax = () => {
+        window.addEventListener("pointermove", (event) => {
+            const x = (event.clientX / window.innerWidth) - 0.5;
+            const y = (event.clientY / window.innerHeight) - 0.5;
+            document.body.style.setProperty("--tilt-x", x.toFixed(3));
+            document.body.style.setProperty("--tilt-y", y.toFixed(3));
+            document.body.style.setProperty("--pointer-x", `${Math.round(event.clientX)}px`);
+            document.body.style.setProperty("--pointer-y", `${Math.round(event.clientY)}px`);
+        });
+    };
+
     const buildSummaryHint = (stats) => {
         if ((stats.high_severity ?? 0) > 0) {
             return "Есть события повышенного риска. Главный экран для проверки: monitor.";
@@ -78,6 +89,7 @@
 
     window.addEventListener("load", () => {
         setStatus("", "Проверяю соединение...");
+        bindOverviewParallax();
         loadSummary();
         setInterval(loadSummary, 15000);
     });
