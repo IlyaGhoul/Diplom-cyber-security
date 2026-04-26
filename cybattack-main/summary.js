@@ -39,14 +39,14 @@
 
     const buildSummaryHint = (stats) => {
         if ((stats.high_severity ?? 0) > 0) {
-            return "Есть события повышенного риска. Главный экран для проверки: monitor.";
+            return "В потоке зафиксированы события повышенного риска.";
         }
 
         if ((stats.last_10_min ?? 0) > 0) {
-            return "Поток активен. Monitor покажет события, аналитика — источник.";
+            return "Поток активен. Данные обновляются автоматически.";
         }
 
-        return "Backend доступен. Обзор остается сценой входа, работа — в monitor.";
+        return "Обзор синхронизирован с backend и обновляется автоматически.";
     };
 
     const updateOverviewTelemetry = (stats = {}, online = true) => {
