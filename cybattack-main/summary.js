@@ -33,6 +33,15 @@
         });
     };
 
+    const bootOverviewEffects = () => {
+        document.body.classList.add("overview-mode");
+        requestAnimationFrame(() => {
+            window.setTimeout(() => {
+                document.body.classList.add("overview-ready");
+            }, 260);
+        });
+    };
+
     const buildSummaryHint = (stats) => {
         if ((stats.high_severity ?? 0) > 0) {
             return "Есть события повышенного риска. Главный экран для проверки: monitor.";
@@ -89,6 +98,7 @@
 
     window.addEventListener("load", () => {
         setStatus("", "Проверяю соединение...");
+        bootOverviewEffects();
         bindOverviewParallax();
         loadSummary();
         setInterval(loadSummary, 15000);

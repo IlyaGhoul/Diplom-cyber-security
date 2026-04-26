@@ -61,6 +61,18 @@ body {
         linear-gradient(145deg, var(--bg-top), var(--bg-bottom));
 }
 
+body.overview-mode::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at var(--pointer-x) var(--pointer-y), rgba(125, 211, 252, 0.09), transparent 18%),
+        repeating-linear-gradient(0deg, rgba(148, 163, 184, 0.03) 0 1px, transparent 1px 30px);
+    opacity: 0.9;
+}
+
 a {
     color: inherit;
     text-decoration: none;
@@ -275,7 +287,31 @@ select {
 }
 
 .overview-cinematic {
+    position: relative;
     gap: clamp(52px, 7vw, 88px);
+}
+
+.overview-cinematic::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 40;
+    pointer-events: none;
+    opacity: 1;
+    visibility: visible;
+    background:
+        linear-gradient(180deg, rgba(125, 211, 252, 0.12), transparent 18%),
+        linear-gradient(0deg, rgba(239, 68, 68, 0.08), transparent 22%),
+        repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.03) 0 1px, transparent 1px 4px),
+        rgba(6, 12, 22, 0.72);
+    backdrop-filter: blur(2px);
+    transition: opacity 0.8s ease, visibility 0.8s ease;
+    animation: overviewBootScan 0.9s ease-out forwards;
+}
+
+body.overview-ready .overview-cinematic::after {
+    opacity: 0;
+    visibility: hidden;
 }
 
 .overview-stage {
@@ -359,6 +395,19 @@ select {
         repeating-linear-gradient(0deg, rgba(148, 163, 184, 0.04) 0 1px, transparent 1px 28px);
     mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.7), transparent);
     pointer-events: none;
+}
+
+.overview-stage-visual::after {
+    content: "";
+    position: absolute;
+    inset: -8%;
+    border-radius: 36px;
+    pointer-events: none;
+    background:
+        radial-gradient(circle at var(--pointer-x) var(--pointer-y), rgba(125, 211, 252, 0.14), transparent 18%),
+        radial-gradient(circle at calc(var(--pointer-x) + 10%) calc(var(--pointer-y) - 8%), rgba(239, 68, 68, 0.08), transparent 14%);
+    mix-blend-mode: screen;
+    opacity: 0.9;
 }
 
 .overview-stage-copy,
@@ -837,6 +886,18 @@ select {
     box-shadow: 0 22px 54px rgba(2, 6, 23, 0.24);
 }
 
+.overview-impact-card::before,
+.overview-route-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(120deg, transparent 0%, rgba(255, 255, 255, 0.05) 44%, transparent 58%);
+    transform: translateX(-140%);
+    animation: overviewCardSweep 6.4s linear infinite;
+    pointer-events: none;
+}
+
 .overview-impact-card::after,
 .overview-route-card::after {
     content: "";
@@ -1112,6 +1173,15 @@ select {
     border: 1px solid rgba(148, 163, 184, 0.12);
 }
 
+.overview-route-preview::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(125, 211, 252, 0.82), transparent);
+    animation: overviewPreviewScan 3.8s linear infinite;
+}
+
 .preview-monitor {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -1351,6 +1421,52 @@ select {
     50% {
         transform: translateY(-8px);
         opacity: 1;
+    }
+}
+
+@keyframes overviewBootScan {
+    0% {
+        clip-path: inset(0 0 100% 0);
+        opacity: 1;
+    }
+    55% {
+        clip-path: inset(0 0 24% 0);
+        opacity: 1;
+    }
+    100% {
+        clip-path: inset(0 0 0 0);
+        opacity: 0.92;
+    }
+}
+
+@keyframes overviewCardSweep {
+    0% {
+        transform: translateX(-140%);
+        opacity: 0;
+    }
+    8%,
+    24% {
+        opacity: 1;
+    }
+    36%,
+    100% {
+        transform: translateX(140%);
+        opacity: 0;
+    }
+}
+
+@keyframes overviewPreviewScan {
+    0% {
+        transform: translateX(-100%);
+        opacity: 0;
+    }
+    12%,
+    72% {
+        opacity: 1;
+    }
+    100% {
+        transform: translateX(100%);
+        opacity: 0;
     }
 }
 
