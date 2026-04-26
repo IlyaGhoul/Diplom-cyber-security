@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <script>
+        window.CYBER_VIS_API_BASE = "https://api.cybattack.ru";
+        window.CYBER_VIS_WS_URL = "wss://api.cybattack.ru/ws/monitor";
+    </script>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <title>Cyber Vis — Карта атак</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        .map-workspace {
+            display: flex;
+            flex-direction: column;
+            gap: 28px;
+        }
+
+        .map-hero,
+        .map-kpi-card,
+        .map-shell {
+            background:
+                linear-gradient(180deg, rgba(9, 16, 28, 0.96), rgba(15, 23, 42, 0.78)),
+                radial-gradient(circle at top right, rgba(56, 189, 248, 0.12), transparent 34%);
+            border-color: rgba(56, 189, 248, 0.16);
+        }
+
+        .map-hero {
+            display: grid;
+            grid-template-columns: minmax(0, 1.35fr) auto;
+            gap: 22px;
+            align-items: start;
+            border-radius: 28px;
+            padding: clamp(30px, 4vw, 42px);
+        }
+
+        .map-hero h1 {
+            font-size: clamp(2.2rem, 4vw, 3.4rem);
+            line-height: 0.98;
+            margin-bottom: 16px;
+            letter-spacing: -0.04em;
+        }
+
+        .map-hero p {
+            max-width: 58ch;
+            color: var(--muted);
+            line-height: 1.65;
+            font-size: 1rem;
+        }
+
+        .map-hero-actions {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+
+        .map-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 18px;
+        }
+
+        .map-kpi-card {
+            border-radius: 22px;
+            padding: 22px 24px;
+        }
+
+        .map-kpi-label {
+            display: block;
+            color: var(--accent);
+            font-size: 0.78rem;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+            text-transform: uppercase;
+            margin-bottom: 12px;
+        }
+
+        .map-kpi-value {
+            display: block;
+            font-size: clamp(1.55rem, 2.8vw, 2.25rem);
+            font-weight: 800;
+            color: #f8fbff;
+            margin-bottom: 8px;
+        }
+
+        .map-kpi-copy {
+            color: var(--muted);
+            font-size: 0.92rem;
+            line-height: 1.5;
+        }
+
+        .map-shell {
+            border-radius: 28px;
+            padding: 28px;
+        }
+
+        #attackMap {
+            width: 100%;
+            height: min(72vh, 820px);
+            min-height: 560px;
+            border-radius: 22px;
+            overflow: hidden;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            background: #0f172a;
+        }
+
+        .leaflet-container {
+            background: #0f172a;
+        }
+
+        .map-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 18px;
+            align-items: center;
+            margin-top: 20px;
+            color: var(--muted);
+            font-size: 0.92rem;
+        }
+
+        .legend-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 999px;
+            display: inline-block;
+            margin-right: 8px;
+        }
+
+        .legend-success {
+            background: var(--success);
+        }
+
+        .legend-failed {
+            background: var(--danger);
+        }
+
+        .legend-approx {
+            background: var(--accent);
+            opacity: 0.7;
+        }
+
+        .map-empty-state {
+            margin-top: 18px;
+            color: var(--muted);
+            text-align: center;
+            font-size: 0.95rem;
+        }
+
+        @media (max-width: 1100px) {
+            .map-hero {
+                grid-template-columns: 1fr;
+            }
+
+            .map-hero-actions {
+                justify-content: flex-start;
+            }
+
+            .map-kpi-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+
+        @media (max-width: 700px) {
+            .map-kpi-grid {
+                grid-template-columns: 1fr;
+            }
+
+            #attackMap {
+                min-height: 380px;
+                height: 58vh;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="page-shell page-workspace map-workspace">
+        <nav class="site-nav" aria-label="Основная навигация">
+            <a class="site-nav-link" href="index.html">Обзор системы</a>
+            <a class="site-nav-link" href="monitor.html">Оперативная панель</a>
+            <a class="site-nav-link" href="analytics.html">Аналитика</a>
+            <a class="site-nav-link active" href="map.html">Карта атак</a>
+        </nav>
+
+        <section class="map-hero surface">
+            <div class="map-hero-copy">
+                <div class="eyebrow">Cyber Vis / Карта атак</div>
+                <h1>География источников активности</h1>
+                <p>Отдельный режим для наблюдения за точками атак и распределением источников без перегрузки оперативной панели.</p>
+            </div>
+
+            <div class="map-hero-actions">
+                <span class="status-pill" id="mapWsStatus">Проверяю поток...</span>
+                <a class="button secondary" href="monitor.html">К панели мониторинга</a>
+            </div>
+        </section>
+
+        <section class="map-kpi-grid" aria-label="Ключевые метрики карты">
+            <article class="map-kpi-card surface">
+                <span class="map-kpi-label">Точки на карте</span>
+                <strong class="map-kpi-value" id="mapPlottedValue">0</strong>
+                <span class="map-kpi-copy" id="mapPlottedCopy">События с координатами или привязкой к стране.</span>
+            </article>
+
+            <article class="map-kpi-card surface">
+                <span class="map-kpi-label">Точные координаты</span>
+                <strong class="map-kpi-value" id="mapExactValue">0</strong>
+                <span class="map-kpi-copy" id="mapExactCopy">События с точной геопозицией IP.</span>
+            </article>
+
+            <article class="map-kpi-card surface">
+                <span class="map-kpi-label">Страны в выборке</span>
+                <strong class="map-kpi-value" id="mapCountriesValue">0</strong>
+                <span class="map-kpi-copy" id="mapCountriesCopy">География активных источников.</span>
+            </article>
+
+            <article class="map-kpi-card surface">
+                <span class="map-kpi-label">Последнее событие</span>
+                <strong class="map-kpi-value" id="mapLatestValue">--</strong>
+                <span class="map-kpi-copy" id="mapLatestCopy">Время последней точки и текущий источник.</span>
+            </article>
+        </section>
+
+        <section class="map-shell surface">
+            <div id="attackMap"></div>
+            <div class="map-legend">
+                <span><span class="legend-dot legend-success"></span>успешное событие</span>
+                <span><span class="legend-dot legend-failed"></span>неудачное событие или атакующая активность</span>
+                <span><span class="legend-dot legend-approx"></span>приблизительная привязка по стране</span>
+            </div>
+            <div class="map-empty-state" id="mapEmptyState">
+                Координаты появятся после поступления событий с публичных IP-адресов.
+            </div>
+        </section>
+
+        <div class="footer-note footer-note-inline">
+            <span>Карта обновляется по WebSocket и циклической выборке API.</span>
+            <span>Последнее обновление: <span id="mapLastUpdate">--</span></span>
+        </div>
+    </div>
+
+    <script src="map.js"></script>
+</body>
+</html>

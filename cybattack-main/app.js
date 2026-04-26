@@ -15,45 +15,19 @@
     let statsRefreshTimer = null;
     let attemptsRefreshTimer = null;
     let blockedRefreshTimer = null;
-    let mapRefreshTimer = null;
     let analyticsRefreshTimer = null;
-    let attackMap = null;
-    let attackMarkersLayer = null;
 
     let liveAttempts = [];
     let recentAttempts = [];
     let blockedIps = [];
-    let attackMapAttempts = [];
     let recentAttemptsPage = 1;
+    let latestStats = null;
+    let latestAnalyticsSummary = null;
+    let isSocketConnected = false;
 
     const maxLiveAttempts = 20;
     const maxRecentAttempts = 20;
     const recentAttemptsPageSize = 5;
-
-    const countryCoordinates = {
-        Netherlands: [52.1326, 5.2913],
-        "The Netherlands": [52.1326, 5.2913],
-        Russia: [61.524, 105.3188],
-        "Russian Federation": [61.524, 105.3188],
-        "United States": [37.0902, -95.7129],
-        "United States of America": [37.0902, -95.7129],
-        Germany: [51.1657, 10.4515],
-        France: [46.2276, 2.2137],
-        "United Kingdom": [55.3781, -3.436],
-        Poland: [51.9194, 19.1451],
-        Finland: [61.9241, 25.7482],
-        Sweden: [60.1282, 18.6435],
-        China: [35.8617, 104.1954],
-        India: [20.5937, 78.9629],
-        Brazil: [-14.235, -51.9253],
-        Canada: [56.1304, -106.3468],
-        Japan: [36.2048, 138.2529],
-        "South Korea": [35.9078, 127.7669],
-        Turkey: [38.9637, 35.2433],
-        Ukraine: [48.3794, 31.1656],
-        Kazakhstan: [48.0196, 66.9237],
-        "Republic of Lithuania": [55.1694, 23.8813]
-    };
 
     const countryLabels = {
         Netherlands: "Нидерланды",
@@ -157,6 +131,12 @@
         return Number.isNaN(parsedDate.getTime()) ? String(value) : parsedDate.toLocaleString();
     };
 
+    const formatTimeOnly = (value) => {
+        if (!value) return "--";
+        const parsedDate = new Date(value);
+        return Number.isNaN(parsedDate.getTime()) ? String(value) : parsedDate.toLocaleTimeString();
+    };
+
     const formatLogSource = (source) => logSourceLabels[source] || source || "неизвестно";
     const formatClientType = (clientType) => clientTypeLabels[clientType] || clientType || "неизвестно";
     const formatAttackTypeLabel = (attackType) => attackTypeLabels[attackType] || attackType || "Событие безопасности";
@@ -174,48 +154,87 @@
         || attempt?.success === "1"
     );
 
-    const hasExactCoordinates = (attempt) => {
-        const latitude = Number(attempt?.latitude);
-        const longitude = Number(attempt?.longitude);
-        return Number.isFinite(latitude) && Number.isFinite(longitude);
-    };
-
-    const resolveCoordinates = (attempt) => {
-        if (hasExactCoordinates(attempt)) {
-            return {
-                latitude: Number(attempt.latitude),
-                longitude: Number(attempt.longitude),
-                precision: "точные координаты IP"
-            };
-        }
-
-        const country = String(attempt?.country || "").trim();
-        const countryCenter = countryCoordinates[country];
-        if (countryCenter) {
-            return {
-                latitude: countryCenter[0],
-                longitude: countryCenter[1],
-                precision: "примерно по стране"
-            };
-        }
-
-        return null;
-    };
-
     const formatLocation = (attempt) => {
         const localizedCountry = countryLabels[attempt?.country] || attempt?.country;
         const parts = [attempt?.city, localizedCountry].filter(Boolean);
         return parts.length > 0 ? parts.join(", ") : "Неизвестно";
     };
 
-    const setMapEmptyState = (
-        visible,
-        text = "Координаты появятся после поступления событий с публичных IP-адресов."
-    ) => {
-        const element = byId("mapEmptyState");
+    const setSignalChipState = (id, connected) => {
+        const element = byId(id);
         if (!element) return;
-        element.textContent = text;
-        element.style.display = visible ? "block" : "none";
+        element.classList.remove("state-online", "state-offline");
+        element.classList.add(connected ? "state-online" : "state-offline");
+    };
+
+    const getLatestAttempt = () => liveAttempts[0] || recentAttempts[0] || null;
+
+    const updateSignalBoard = () => {
+        const lastAttempt = getLatestAttempt();
+        const last10Min = Number(latestStats?.last_10_min ?? 0);
+        const highRisk = Number(latestStats?.high_severity ?? 0);
+        const blockedCount = Array.isArray(blockedIps) ? blockedIps.length : 0;
+        const topIp = latestAnalyticsSummary?.top_attacker_ips?.[0] || null;
+        const topUser = latestAnalyticsSummary?.top_targeted_accounts?.[0] || null;
+
+        let headline = "Поток в рабочем диапазоне";
+        let lead = "Новые события приходят штатно, панель отслеживает активность и реакцию защиты.";
+
+        if (!isSocketConnected) {
+            headline = "Поток не на связи";
+            lead = "WebSocket временно недоступен. Панель ждёт восстановление оперативного канала.";
+        } else if (highRisk >= 8 || last10Min >= 18) {
+            headline = "Поток под давлением";
+            lead = "Короткий интервал заполнен событиями. Стоит проверить активные источники и целевые записи.";
+        } else if (blockedCount >= 3) {
+            headline = "Защита уже отвечает";
+            lead = "В выборке заметна автоматическая реакция. Панель фиксирует блокировки и перераспределение активности.";
+        } else if (last10Min === 0) {
+            headline = "Тихое окно";
+            lead = "Новых событий почти нет. Панель держит канал активным и ждёт следующий импульс.";
+        }
+
+        setText("signalHeadline", headline);
+        setText("signalLead", lead);
+        setText("signalWindowChip", `10 минут: ${last10Min}`);
+        setText(
+            "signalLastEventChip",
+            `Последнее событие: ${lastAttempt ? formatTimeOnly(lastAttempt.attempt_time || lastAttempt.timestamp || lastAttempt.created_at) : "--"}`
+        );
+        setText("signalSocketChip", `WebSocket: ${isSocketConnected ? "онлайн" : "офлайн"}`);
+        setSignalChipState("signalSocketChip", isSocketConnected);
+
+        if (highRisk > 0) {
+            setText("signalPressureValue", `${highRisk} high / critical`);
+            setText("signalPressureCopy", `Активных блокировок: ${blockedCount}. За 10 минут зафиксировано ${last10Min} событий.`);
+        } else {
+            setText("signalPressureValue", last10Min > 0 ? "Фон стабилен" : "Нет всплеска");
+            setText("signalPressureCopy", `Высокорисковые инциденты не доминируют. Блокировок сейчас: ${blockedCount}.`);
+        }
+
+        if (topUser) {
+            setText("signalTargetValue", topUser.username || "неизвестно");
+            setText(
+                "signalTargetCopy",
+                `${topUser.failed_events ?? 0} неудачных попыток • источников: ${topUser.source_ips ?? 0}`
+            );
+        } else {
+            setText("signalTargetValue", "Нет фокуса");
+            setText("signalTargetCopy", "После накопления выборки здесь появится самая нагруженная учётная запись.");
+        }
+
+        if (topIp) {
+            const sourceCountry = countryLabels[topIp.country] || topIp.country || "неизвестный сегмент";
+            const sourceValue = topIp.ip_address || sourceCountry;
+            setText("signalSourceValue", sourceValue);
+            setText(
+                "signalSourceCopy",
+                `${topIp.failed_events ?? 0} неудачных событий • ${sourceCountry}`
+            );
+        } else {
+            setText("signalSourceValue", "География пуста");
+            setText("signalSourceCopy", "Карта атак вынесена отдельно и заполнится после первых координат.");
+        }
     };
 
     const setChartStateMessage = (message = "") => {
@@ -235,15 +254,16 @@
     };
 
     const setConnectionStatus = (connected) => {
+        isSocketConnected = connected;
         const statusElement = byId("wsStatus");
         const statusText = connected ? "онлайн" : "офлайн";
 
         if (statusElement) {
             if (connected) {
-                statusElement.textContent = "WebSocket подключен";
+                statusElement.textContent = "Поток онлайн";
                 statusElement.className = "connection-status connected";
             } else {
-                statusElement.textContent = "WebSocket недоступен";
+                statusElement.textContent = "Поток офлайн";
                 statusElement.className = "connection-status disconnected";
             }
         }
@@ -261,6 +281,8 @@
                 "liveAttemptsCount"
             );
         }
+
+        updateSignalBoard();
     };
 
     const showError = (message) => {
@@ -292,6 +314,7 @@
 
     const updateStats = (stats) => {
         if (!stats) return;
+        latestStats = stats;
         setText("totalAttempts", stats.total_attempts ?? 0);
         setText("successfulAttempts", stats.successful ?? 0);
         setText("failedAttempts", stats.failed ?? 0);
@@ -301,6 +324,7 @@
         setText("logSources", stats.log_sources ?? 0);
         setText("lastHourAttempts", stats.last_hour ?? 0);
         setText("last10MinAttempts", stats.last_10_min ?? 0);
+        updateSignalBoard();
     };
 
     const buildAttemptField = (label, value, { mono = false } = {}) => {
@@ -601,6 +625,7 @@
 
         setText("blockedIpsCount", items.length);
         setText("blockedIpsPrimary", items.length);
+        updateSignalBoard();
     };
 
     const renderAnalyticsList = (listId, countId, items, renderItem, emptyText = "Нет данных") => {
@@ -628,6 +653,7 @@
 
     const updateAnalyticsSummary = (summary) => {
         if (!summary) return;
+        latestAnalyticsSummary = summary;
 
         renderAnalyticsList(
             "analyticsLogSources",
@@ -694,96 +720,17 @@
             `,
             "Целевые учетные записи пока не зафиксированы"
         );
+
+        updateSignalBoard();
     };
 
     const setAnalyticsUnavailable = (message) => {
+        latestAnalyticsSummary = null;
         renderAnalyticsList("analyticsLogSources", "analyticsLogSourceCount", [], () => "", message);
         renderAnalyticsList("analyticsSeverity", "analyticsSeverityCount", [], () => "", message);
         renderAnalyticsList("analyticsTopIps", "analyticsIpsCount", [], () => "", message);
         renderAnalyticsList("analyticsTopUsers", "analyticsUsersCount", [], () => "", message);
-    };
-
-    const initAttackMap = () => {
-        const mapElement = byId("attackMap");
-        if (!mapElement || !window.L || attackMap) return;
-
-        attackMap = L.map(mapElement, {
-            scrollWheelZoom: false,
-            worldCopyJump: true
-        }).setView([20, 0], 2);
-
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-            maxZoom: 18,
-            attribution: "&copy; OpenStreetMap"
-        }).addTo(attackMap);
-
-        attackMarkersLayer = L.featureGroup().addTo(attackMap);
-        setTimeout(() => attackMap.invalidateSize(), 250);
-    };
-
-    const createMapPopup = (attempt) => {
-        const status = isSuccessful(attempt) ? "Успешное событие" : "Инцидент безопасности";
-        const location = formatLocation(attempt);
-        const coordinates = resolveCoordinates(attempt);
-        const sourceText = [
-            formatLogSource(attempt.log_source),
-            attempt.source_host,
-            attempt.service_name
-        ].filter(Boolean).join(" · ");
-
-        return `
-            <strong>${escapeHtml(status)}</strong><br>
-            Пользователь: ${escapeHtml(attempt.username || "неизвестно")}<br>
-            IP: ${escapeHtml(attempt.ip_address || "---")}<br>
-            Локация: ${escapeHtml(location)}<br>
-            Точность: ${escapeHtml(coordinates?.precision || "нет координат")}<br>
-            Тип атаки: ${escapeHtml(formatAttackTypeLabel(attempt.attack_type))}<br>
-            Угроза: ${escapeHtml(formatThreatLabel(attempt.threat_level))}<br>
-            ${sourceText ? `Источник: ${escapeHtml(sourceText)}<br>` : ""}
-            Время: ${escapeHtml(formatDateTime(attempt.attempt_time || Date.now()))}
-        `;
-    };
-
-    const addAttemptMarker = (attempt) => {
-        initAttackMap();
-        const coordinates = resolveCoordinates(attempt);
-        if (!attackMap || !attackMarkersLayer || !coordinates) {
-            return false;
-        }
-
-        const color = isSuccessful(attempt) ? "#22c55e" : "#ef4444";
-        const isApproximate = coordinates.precision !== "точные координаты IP";
-        const marker = L.circleMarker([coordinates.latitude, coordinates.longitude], {
-            radius: isApproximate ? 12 : 9,
-            color,
-            fillColor: color,
-            fillOpacity: isApproximate ? 0.5 : 0.85,
-            weight: 2,
-            dashArray: isApproximate ? "5 5" : null
-        });
-
-        marker.bindPopup(createMapPopup(attempt));
-        marker.addTo(attackMarkersLayer);
-        return true;
-    };
-
-    const renderAttackMap = (attempts) => {
-        initAttackMap();
-        if (!attackMap || !attackMarkersLayer) {
-            setMapEmptyState(true, "Карта не загрузилась. Проверь подключение Leaflet CDN.");
-            return;
-        }
-
-        attackMarkersLayer.clearLayers();
-        const plotted = (Array.isArray(attempts) ? attempts : []).filter(addAttemptMarker);
-        setMapEmptyState(plotted.length === 0);
-
-        if (plotted.length > 0) {
-            const bounds = attackMarkersLayer.getBounds();
-            if (bounds.isValid()) {
-                attackMap.fitBounds(bounds.pad(0.25), { maxZoom: 6 });
-            }
-        }
+        updateSignalBoard();
     };
 
     const fetchJson = async (path) => {
@@ -813,11 +760,13 @@
             if (data.success) {
                 recentAttempts = data.data || [];
                 renderRecentAttempts();
+                updateSignalBoard();
             }
         } catch (error) {
             console.error("Ошибка загрузки событий:", error);
             recentAttempts = [];
             setRecentAttemptsUnavailable("История событий временно недоступна. Ожидаю следующий цикл обновления.");
+            updateSignalBoard();
         }
     };
 
@@ -920,19 +869,6 @@
         }
     };
 
-    const loadAttackMapData = async () => {
-        try {
-            const data = await fetchJson("/api/attack-map?limit=200");
-            if (data.success) {
-                attackMapAttempts = data.data || [];
-                renderAttackMap(attackMapAttempts);
-            }
-        } catch (error) {
-            console.error("Ошибка загрузки карты:", error);
-            setMapEmptyState(true, "Карта временно недоступна. Попробуй обновить данные позже.");
-        }
-    };
-
     const pushRealtimeEvent = (attempt) => {
         liveAttempts.unshift(attempt);
         if (liveAttempts.length > maxLiveAttempts) {
@@ -946,16 +882,7 @@
 
         renderAttemptsList(liveAttempts, "liveAttemptsList", "liveAttemptsCount");
         renderRecentAttempts();
-
-        if (addAttemptMarker(attempt)) {
-            attackMapAttempts.unshift(attempt);
-            attackMapAttempts = attackMapAttempts.slice(0, 200);
-            setMapEmptyState(false);
-            const coordinates = resolveCoordinates(attempt);
-            if (attackMap && coordinates) {
-                attackMap.panTo([coordinates.latitude, coordinates.longitude], { animate: true });
-            }
-        }
+        updateSignalBoard();
     };
 
     const handleWebSocketMessage = (message) => {
@@ -967,9 +894,7 @@
             updateAnalyticsSummary(message.data?.analytics_summary);
             recentAttempts = message.data?.recent_attempts || [];
             renderRecentAttempts();
-            if (recentAttempts.length > 0) {
-                renderAttackMap(recentAttempts);
-            }
+            updateSignalBoard();
             updateLastUpdateTime();
             return;
         }
@@ -1030,7 +955,6 @@
         loadBlockedIps();
         loadChartData();
         loadAnalyticsSummary();
-        loadAttackMapData();
     };
 
     window.retryConnection = () => {
@@ -1042,7 +966,6 @@
     window.addEventListener("load", () => {
         bindRecentAttemptsPagination();
         initChart();
-        initAttackMap();
         loadInitialData();
         connectWebSocket();
         statsRefreshTimer = setInterval(loadStats, 10000);
@@ -1050,6 +973,5 @@
         blockedRefreshTimer = setInterval(loadBlockedIps, 30000);
         chartRefreshTimer = setInterval(loadChartData, 15000);
         analyticsRefreshTimer = setInterval(loadAnalyticsSummary, 15000);
-        mapRefreshTimer = setInterval(loadAttackMapData, 30000);
     });
 })();
