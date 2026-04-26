@@ -46,7 +46,7 @@
             return "Поток активен. Данные обновляются автоматически.";
         }
 
-        return "Обзор синхронизирован с backend и обновляется автоматически.";
+        return "Обзор синхронизирован с сервером и обновляется автоматически.";
     };
 
     const updateOverviewTelemetry = (stats = {}, online = true) => {
@@ -55,7 +55,7 @@
             "overviewStatusMeta",
             online
                 ? `${stats.last_hour ?? 0} событий за последний час`
-                : "Нет связи с backend"
+                : "Нет связи с сервером"
         );
 
         setText("overviewEventsValue", online ? (stats.last_10_min ?? 0) : "—");
@@ -79,14 +79,14 @@
                 throw new Error("API returned success=false");
             }
 
-            setStatus("online", "Backend доступен");
+            setStatus("online", "Сервер доступен");
             setText("summaryHint", buildSummaryHint(payload.data || {}));
             updateOverviewTelemetry(payload.data || {}, true);
             setText("lastUpdate", new Date().toLocaleString("ru-RU"));
         } catch (error) {
             console.error("Ошибка загрузки сводки:", error);
-            setStatus("offline", "Backend недоступен");
-            setText("summaryHint", "Главная работает как обзор. Для полного режима нужен backend.");
+            setStatus("offline", "Сервер недоступен");
+            setText("summaryHint", "Главная работает как обзор. Для полного режима нужен сервер.");
             updateOverviewTelemetry({}, false);
         }
     };
