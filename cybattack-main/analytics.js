@@ -410,6 +410,8 @@
                     return;
                 }
 
+                return;
+
                 const ctx = chart.ctx;
                 const label = `пик ${dataset.data[peakIndex]}`;
                 const width = ctx.measureText(label).width + 18;
@@ -442,8 +444,6 @@
         if (typeof Chart === "undefined") {
             return;
         }
-
-        registerPeakPlugin();
 
         const canvas = byId(canvasId);
         if (!canvas) {
