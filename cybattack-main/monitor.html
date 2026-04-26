@@ -1167,8 +1167,7 @@
 
         <div class="header">
             <div class="eyebrow">Cyber Vis / Оперативная панель</div>
-            <h1>Оперативная панель Cyber Vis</h1>
-            <p>Поток событий, сигналы риска и реакция защиты в одном рабочем экране без лишних пояснений.</p>
+            <h1>Оперативная панель</h1>
 
             <div class="header-actions">
                 <a class="button secondary" href="map.html">Открыть карту атак</a>
@@ -1179,7 +1178,7 @@
                 <article class="signal-primary">
                     <div class="signal-primary-kicker">Оперативный сигнал</div>
                     <h2 id="signalHeadline">Подключаюсь к потоку событий</h2>
-                    <p id="signalLead">Панель собирает данные из backend и готовит краткий вывод по текущей активности.</p>
+                    <p id="signalLead">Считываю текущее состояние потока.</p>
                     <div class="signal-primary-meta">
                         <span class="signal-chip" id="signalWindowChip">10 минут: --</span>
                         <span class="signal-chip" id="signalLastEventChip">Последнее событие: --</span>
@@ -1190,19 +1189,19 @@
                 <article class="signal-card" data-tone="danger">
                     <div class="signal-card-label">Pressure</div>
                     <div class="signal-card-value" id="signalPressureValue">--</div>
-                    <div class="signal-card-copy" id="signalPressureCopy">Ожидание оценки текущего риска.</div>
+                    <div class="signal-card-copy" id="signalPressureCopy">Текущий риск.</div>
                 </article>
 
                 <article class="signal-card" data-tone="warning">
                     <div class="signal-card-label">Target</div>
                     <div class="signal-card-value" id="signalTargetValue">--</div>
-                    <div class="signal-card-copy" id="signalTargetCopy">Появится после анализа событий.</div>
+                    <div class="signal-card-copy" id="signalTargetCopy">Главная цель.</div>
                 </article>
 
                 <article class="signal-card" data-tone="accent">
                     <div class="signal-card-label">Source</div>
                     <div class="signal-card-value" id="signalSourceValue">--</div>
-                    <div class="signal-card-copy" id="signalSourceCopy">География вынесена в отдельную вкладку карты.</div>
+                    <div class="signal-card-copy" id="signalSourceCopy">Главный источник.</div>
                 </article>
             </div>
         </div>
