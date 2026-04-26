@@ -55,7 +55,7 @@
     };
 
     const updateOverviewTelemetry = (stats = {}, online = true) => {
-        setText("overviewStatusWord", online ? "ONLINE" : "OFFLINE");
+        setText("overviewStatusWord", online ? "АКТИВНО" : "ОФЛАЙН");
         setText(
             "overviewStatusMeta",
             online

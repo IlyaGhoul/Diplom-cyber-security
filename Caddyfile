@@ -7,6 +7,14 @@
 	encode gzip
 	root * /srv
 
+	@static {
+		not path /api/* /ws/* /docs* /redoc* /openapi.json
+	}
+
+	header @static Cache-Control "no-store, no-cache, must-revalidate"
+	header @static Pragma "no-cache"
+	header @static Expires "0"
+
 	handle /api/* {
 		reverse_proxy api:8000
 	}

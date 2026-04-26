@@ -9,7 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <title>Cyber Vis — Обзор системы</title>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=20260426-livefix">
 </head>
 <body>
     <div class="page-shell summary-layout page-overview overview-cinematic">
@@ -27,15 +27,15 @@
                 <p>Поток событий, карта атак и аналитика инцидентов в одном зрелищном комплексе.</p>
 
                 <div class="hero-actions">
-                    <a class="button primary" href="monitor.html">Открыть monitor</a>
+                    <a class="button primary" href="monitor.html">Открыть панель</a>
                     <a class="ghost-button" href="analytics.html">Открыть аналитику</a>
                 </div>
 
                 <div class="overview-tag-strip" aria-label="Технологические акценты">
                     <span class="overview-tag">WebSocket</span>
                     <span class="overview-tag">SQLite</span>
-                    <span class="overview-tag">Attack Map</span>
-                    <span class="overview-tag">Realtime Feed</span>
+                    <span class="overview-tag">Карта атак</span>
+                    <span class="overview-tag">Живой поток</span>
                 </div>
             </article>
 
@@ -53,33 +53,33 @@
                     </div>
 
                     <div class="overview-radar-caption">
-                        <span class="overview-radar-label">Live Signal</span>
-                        <strong class="overview-radar-value" id="overviewStatusWord">ONLINE</strong>
+                        <span class="overview-radar-label">Статус потока</span>
+                        <strong class="overview-radar-value" id="overviewStatusWord">АКТИВНО</strong>
                         <span class="overview-radar-meta" id="overviewStatusMeta">Ожидание backend</span>
                     </div>
                 </div>
 
                 <div class="overview-telemetry-grid">
                     <article class="overview-telemetry-card">
-                        <span class="overview-telemetry-label">10 min</span>
+                        <span class="overview-telemetry-label">10 минут</span>
                         <strong class="overview-telemetry-value" id="overviewEventsValue">0</strong>
                         <span class="overview-telemetry-copy">событий</span>
                     </article>
 
                     <article class="overview-telemetry-card" data-tone="danger">
-                        <span class="overview-telemetry-label">high risk</span>
+                        <span class="overview-telemetry-label">высокий риск</span>
                         <strong class="overview-telemetry-value" id="overviewRiskValue">0</strong>
                         <span class="overview-telemetry-copy">инцидентов</span>
                     </article>
 
                     <article class="overview-telemetry-card" data-tone="accent">
-                        <span class="overview-telemetry-label">unique ip</span>
+                        <span class="overview-telemetry-label">уникальные ip</span>
                         <strong class="overview-telemetry-value" id="overviewIpValue">0</strong>
                         <span class="overview-telemetry-copy">источников</span>
                     </article>
 
                     <article class="overview-telemetry-card" data-tone="violet">
-                        <span class="overview-telemetry-label">sources</span>
+                        <span class="overview-telemetry-label">источники</span>
                         <strong class="overview-telemetry-value" id="overviewSourceValue">0</strong>
                         <span class="overview-telemetry-copy">каналов</span>
                     </article>
@@ -102,9 +102,9 @@
                         <span class="overview-threat-ping ping-c"></span>
                     </div>
                     <div class="overview-threat-readouts">
-                        <span>Threat Mesh</span>
-                        <span>Live Pulse</span>
-                        <span>Geo Links</span>
+                        <span>Сигнальный слой</span>
+                        <span>Живой импульс</span>
+                        <span>Геосвязи</span>
                     </div>
                 </div>
             </div>
@@ -118,7 +118,7 @@
 
             <div class="overview-impact-grid">
                 <article class="overview-impact-card" data-tone="accent">
-                    <span class="overview-impact-kicker">Realtime</span>
+                    <span class="overview-impact-kicker">Реальное время</span>
                     <h3>Поток событий</h3>
                     <p>Живой экран текущей активности.</p>
                     <div class="overview-bars" aria-hidden="true">
@@ -127,7 +127,7 @@
                 </article>
 
                 <article class="overview-impact-card" data-tone="warning">
-                    <span class="overview-impact-kicker">Geography</span>
+                    <span class="overview-impact-kicker">География</span>
                     <h3>Карта атак</h3>
                     <p>География точек активности и всплесков.</p>
                     <div class="overview-orbit-dots" aria-hidden="true">
@@ -136,7 +136,7 @@
                 </article>
 
                 <article class="overview-impact-card" data-tone="danger">
-                    <span class="overview-impact-kicker">Forensics</span>
+                    <span class="overview-impact-kicker">Аналитика</span>
                     <h3>Аналитика</h3>
                     <p>Разбор риска, источников и целей.</p>
                     <div class="overview-scan-grid" aria-hidden="true"></div>
@@ -185,7 +185,7 @@
 
             <div class="overview-route-grid">
                 <a class="overview-route-card route-monitor" href="monitor.html">
-                    <span class="overview-route-label">Core View</span>
+                    <span class="overview-route-label">Главный экран</span>
                     <h3>Оперативная панель</h3>
                     <p>Смотреть поток сейчас</p>
                     <div class="overview-route-preview preview-monitor" aria-hidden="true">
@@ -195,7 +195,7 @@
                 </a>
 
                 <a class="overview-route-card route-analytics" href="analytics.html">
-                    <span class="overview-route-label">Deep Read</span>
+                    <span class="overview-route-label">Глубокий разбор</span>
                     <h3>Аналитика</h3>
                     <p>Разобрать источники и риск</p>
                     <div class="overview-route-preview preview-analytics" aria-hidden="true">
@@ -207,7 +207,7 @@
                 </a>
 
                 <a class="overview-route-card route-map" href="map.html">
-                    <span class="overview-route-label">Geo Layer</span>
+                    <span class="overview-route-label">Геослой</span>
                     <h3>Карта атак</h3>
                     <p>Открыть географию активности</p>
                     <div class="overview-route-preview preview-map" aria-hidden="true">
@@ -230,6 +230,6 @@
         </div>
     </div>
 
-    <script src="summary.js"></script>
+    <script src="summary.js?v=20260426-livefix"></script>
 </body>
 </html>
