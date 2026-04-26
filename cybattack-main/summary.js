@@ -24,14 +24,29 @@
 
     const buildSummaryHint = (stats) => {
         if ((stats.high_severity ?? 0) > 0) {
-            return "Есть события повышенного риска. Основная рабочая зона для проверки находится в monitor.";
+            return "Есть события повышенного риска. Главный экран для проверки: monitor.";
         }
 
         if ((stats.last_10_min ?? 0) > 0) {
-            return "Поток активен. Monitor покажет текущие события, а аналитика поможет разобрать источник.";
+            return "Поток активен. Monitor покажет события, аналитика — источник.";
         }
 
-        return "Backend доступен. Главная страница остается обзором, а основная работа выполняется в monitor.";
+        return "Backend доступен. Обзор остается сценой входа, работа — в monitor.";
+    };
+
+    const updateOverviewTelemetry = (stats = {}, online = true) => {
+        setText("overviewStatusWord", online ? "ONLINE" : "OFFLINE");
+        setText(
+            "overviewStatusMeta",
+            online
+                ? `${stats.last_hour ?? 0} событий за последний час`
+                : "Нет связи с backend"
+        );
+
+        setText("overviewEventsValue", online ? (stats.last_10_min ?? 0) : "—");
+        setText("overviewRiskValue", online ? (stats.high_severity ?? 0) : "—");
+        setText("overviewIpValue", online ? (stats.unique_ips ?? 0) : "—");
+        setText("overviewSourceValue", online ? (stats.log_sources ?? 0) : "—");
     };
 
     const fetchJson = async (path) => {
@@ -51,11 +66,13 @@
 
             setStatus("online", "Backend доступен");
             setText("summaryHint", buildSummaryHint(payload.data || {}));
+            updateOverviewTelemetry(payload.data || {}, true);
             setText("lastUpdate", new Date().toLocaleString("ru-RU"));
         } catch (error) {
             console.error("Ошибка загрузки сводки:", error);
             setStatus("offline", "Backend недоступен");
-            setText("summaryHint", "Главная работает как обзор. Для полной проверки нужно восстановить доступ к backend и monitor.");
+            setText("summaryHint", "Главная работает как обзор. Для полного режима нужен backend.");
+            updateOverviewTelemetry({}, false);
         }
     };
 
