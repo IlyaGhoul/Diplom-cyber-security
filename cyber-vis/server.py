@@ -5,11 +5,14 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import ipaddress
+import json
 import logging
 import os
 import sqlite3
 import sys
 import time
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
 from typing import Optional
 
@@ -94,6 +97,11 @@ def get_client_ip(request: Request) -> str:
     return extract_client_ip(headers, fallback) or "127.0.0.1"
 
 
+def get_country_hint(request: Request) -> str | None:
+    headers = {key.lower(): value for key, value in request.headers.items()}
+    return normalize_country_code(headers.get("cf-ipcountry"))
+
+
 def hash_password(password: str) -> str:
     return hashlib.sha256(password.encode()).hexdigest()
 
@@ -142,33 +150,231 @@ def build_geo_fallback(ip_address: str) -> dict[str, object]:
         "city": None,
         "latitude": None,
         "longitude": None,
+        "country_code": None,
+        "confidence": "fallback",
+        "verification": {
+            "status": "fallback",
+            "sources_checked": 0,
+            "matched_sources": 0,
+            "providers": [],
+        },
     }
 
 
-def get_geo_by_ip(ip_address: str) -> dict[str, object]:
+COUNTRY_NAME_ALIASES = {
+    "Russian Federation": "Russia",
+    "United States of America": "United States",
+    "The Netherlands": "Netherlands",
+    "Republic of Lithuania": "Lithuania",
+    "Korea, Republic of": "South Korea",
+}
+
+COUNTRY_CODE_TO_NAME = {
+    "BR": "Brazil",
+    "CA": "Canada",
+    "CN": "China",
+    "DE": "Germany",
+    "FI": "Finland",
+    "FR": "France",
+    "GB": "United Kingdom",
+    "IN": "India",
+    "JP": "Japan",
+    "KZ": "Kazakhstan",
+    "LT": "Lithuania",
+    "LV": "Latvia",
+    "NL": "Netherlands",
+    "PL": "Poland",
+    "RU": "Russia",
+    "SE": "Sweden",
+    "TR": "Turkey",
+    "UA": "Ukraine",
+    "US": "United States",
+}
+
+GEO_TIMEOUT = float(os.environ.get("CYBER_VIS_GEO_TIMEOUT", "1.6"))
+
+
+def normalize_country_code(country_code: str | None) -> str | None:
+    code = (country_code or "").strip().upper()
+    if not code or code in {"XX", "T1", "A1", "A2"}:
+        return None
+    return code
+
+
+def normalize_country_name(country_name: str | None, country_code: str | None = None) -> str | None:
+    text = (country_name or "").strip()
+    if text:
+        return COUNTRY_NAME_ALIASES.get(text, text)
+
+    code = normalize_country_code(country_code)
+    if code:
+        return COUNTRY_CODE_TO_NAME.get(code)
+
+    return None
+
+
+def fetch_geo_from_ipwhois_app(ip_address: str) -> dict[str, object] | None:
+    response = requests.get(
+        f"https://ipwhois.app/json/{ip_address}",
+        timeout=GEO_TIMEOUT,
+        headers={"User-Agent": "CyberVis/2.0"},
+    )
+    if not response.ok:
+        return None
+
+    data = response.json()
+    if data.get("success") is False:
+        return None
+
+    country_code = normalize_country_code(data.get("country_code"))
+    return {
+        "provider": "ipwhois.app",
+        "country": normalize_country_name(data.get("country"), country_code),
+        "country_code": country_code,
+        "city": data.get("city"),
+        "asn": data.get("asn"),
+        "org": data.get("org"),
+    }
+
+
+def fetch_geo_from_ipwho_is(ip_address: str) -> dict[str, object] | None:
+    response = requests.get(
+        f"https://ipwho.is/{ip_address}",
+        timeout=GEO_TIMEOUT,
+        headers={"User-Agent": "CyberVis/2.0"},
+    )
+    if not response.ok:
+        return None
+
+    data = response.json()
+    if data.get("success") is False:
+        return None
+
+    country_code = normalize_country_code(data.get("country_code"))
+    connection = data.get("connection") or {}
+    return {
+        "provider": "ipwho.is",
+        "country": normalize_country_name(data.get("country"), country_code),
+        "country_code": country_code,
+        "city": data.get("city"),
+        "asn": connection.get("asn"),
+        "org": connection.get("org") or connection.get("isp"),
+    }
+
+
+def fetch_geo_from_ipapi(ip_address: str) -> dict[str, object] | None:
+    response = requests.get(
+        f"https://ipapi.co/{ip_address}/json/",
+        timeout=GEO_TIMEOUT,
+        headers={"User-Agent": "CyberVis/2.0"},
+    )
+    if not response.ok:
+        return None
+
+    data = response.json()
+    if data.get("error"):
+        return None
+
+    country_code = normalize_country_code(data.get("country_code") or data.get("country"))
+    return {
+        "provider": "ipapi.co",
+        "country": normalize_country_name(data.get("country_name"), country_code),
+        "country_code": country_code,
+        "city": data.get("city"),
+        "asn": data.get("asn"),
+        "org": data.get("org"),
+    }
+
+
+def get_geo_by_ip(ip_address: str, country_hint: str | None = None) -> dict[str, object]:
     fallback = build_geo_fallback(ip_address)
 
     if not ip_address or not is_public_ip(ip_address):
         return fallback
 
-    try:
-        response = requests.get(f"https://ipwhois.app/json/{ip_address}", timeout=2)
-        if response.ok:
-            data = response.json()
-            if data.get("success") is False:
-                return fallback
-            return {
-                "country": data.get("country") or fallback["country"],
-                "city": data.get("city"),
-                # Geo-IP latitude/longitude is often unstable and misleading for attack maps.
-                # We keep country/city enrichment and let the frontend place a stable point.
-                "latitude": None,
-                "longitude": None,
-            }
-    except Exception as exc:
-        logger.warning("Geo lookup failed for %s: %s", ip_address, exc)
+    provider_fetchers = (
+        fetch_geo_from_ipwhois_app,
+        fetch_geo_from_ipwho_is,
+        fetch_geo_from_ipapi,
+    )
+    provider_results: list[dict[str, object]] = []
 
-    return fallback
+    with ThreadPoolExecutor(max_workers=len(provider_fetchers)) as executor:
+        future_map = {executor.submit(fetcher, ip_address): fetcher.__name__ for fetcher in provider_fetchers}
+        for future in as_completed(future_map):
+            try:
+                result = future.result()
+                if result and result.get("country"):
+                    provider_results.append(result)
+            except Exception as exc:
+                logger.warning("Geo lookup failed for %s via %s: %s", ip_address, future_map[future], exc)
+
+    country_hint_code = normalize_country_code(country_hint)
+    vote_counter = Counter()
+    country_lookup: dict[str, str] = {}
+
+    for result in provider_results:
+        vote_key = normalize_country_code(result.get("country_code")) or normalize_country_name(result.get("country"))
+        if not vote_key:
+            continue
+        vote_counter[vote_key] += 1
+        country_lookup[vote_key] = normalize_country_name(result.get("country"), result.get("country_code")) or vote_key
+
+    if country_hint_code:
+        vote_counter[country_hint_code] += 1
+        country_lookup[country_hint_code] = COUNTRY_CODE_TO_NAME.get(country_hint_code, country_hint_code)
+
+    if not vote_counter:
+        return fallback
+
+    chosen_key, _ = vote_counter.most_common(1)[0]
+    matched_results = [
+        result
+        for result in provider_results
+        if (normalize_country_code(result.get("country_code")) or normalize_country_name(result.get("country"))) == chosen_key
+    ]
+    matched_sources = len(matched_results)
+    total_support = vote_counter[chosen_key]
+
+    if len(vote_counter) > 1 and total_support < 2:
+        return {
+            "country": "Спорная геопривязка",
+            "city": None,
+            "latitude": None,
+            "longitude": None,
+            "country_code": None,
+            "confidence": "disputed",
+            "verification": {
+                "status": "disputed",
+                "sources_checked": len(provider_results),
+                "matched_sources": matched_sources,
+                "country_hint": country_hint_code,
+                "providers": provider_results,
+            },
+        }
+
+    chosen_country = country_lookup.get(chosen_key) or fallback["country"]
+    chosen_city = next((result.get("city") for result in matched_results if result.get("city")), None)
+    confidence = "high" if matched_sources >= 2 else "medium"
+    status = "consensus" if matched_sources >= 2 else ("provider-plus-header" if total_support >= 2 else "single-source")
+
+    return {
+        "country": chosen_country,
+        "city": chosen_city,
+        # Geo-IP latitude/longitude is often unstable and misleading for attack maps.
+        # We keep country/city enrichment and let the frontend place a stable point.
+        "latitude": None,
+        "longitude": None,
+        "country_code": normalize_country_code(chosen_key),
+        "confidence": confidence,
+        "verification": {
+            "status": status,
+            "sources_checked": len(provider_results),
+            "matched_sources": matched_sources,
+            "country_hint": country_hint_code,
+            "providers": provider_results,
+        },
+    }
 
 
 def reason_mentions_unknown_user(reason: str) -> bool:
@@ -245,6 +451,14 @@ async def backfill_attempt_enrichment(limit: int = 500) -> int:
     for attempt in attempts:
         ip_address = attempt.get("ip_address") or ""
         updates: dict[str, object] = {}
+        metadata = attempt.get("metadata")
+        try:
+            metadata_object = json.loads(metadata) if metadata else {}
+        except (TypeError, json.JSONDecodeError):
+            metadata_object = {}
+
+        geo_metadata = metadata_object.get("geo") if isinstance(metadata_object.get("geo"), dict) else {}
+        needs_geo_verification = not geo_metadata.get("confidence")
 
         if not is_public_ip(ip_address):
             fallback = build_geo_fallback(ip_address)
@@ -256,8 +470,11 @@ async def backfill_attempt_enrichment(limit: int = 500) -> int:
                 updates["latitude"] = None
             if attempt.get("longitude") is not None:
                 updates["longitude"] = None
+            if needs_geo_verification:
+                metadata_object["geo"] = fallback
+                updates["metadata"] = metadata_object
         else:
-            needs_geo = any(
+            needs_geo = needs_geo_verification or any(
                 attempt.get(field_name) is None
                 for field_name in ("country", "city", "latitude", "longitude")
             )
@@ -266,8 +483,10 @@ async def backfill_attempt_enrichment(limit: int = 500) -> int:
                     geo_cache[ip_address] = await asyncio.to_thread(get_geo_by_ip, ip_address)
                 geo = geo_cache[ip_address]
                 for field_name in ("country", "city", "latitude", "longitude"):
-                    if geo.get(field_name) is not None and attempt.get(field_name) is None:
+                    if attempt.get(field_name) != geo.get(field_name):
                         updates[field_name] = geo[field_name]
+                metadata_object["geo"] = geo
+                updates["metadata"] = metadata_object
 
         if not attempt.get("attack_type") or not attempt.get("threat_level"):
             failed_attempts_before = 0
@@ -468,6 +687,7 @@ async def favicon():
 @app.post("/api/auth/login", response_model=LoginResponse)
 async def login(request: LoginRequest, http_request: Request):
     client_ip = request.ip_address or get_client_ip(http_request)
+    country_hint = get_country_hint(http_request)
 
     is_blocked, block_reason = db.is_ip_blocked(client_ip)
     if is_blocked:
@@ -493,7 +713,7 @@ async def login(request: LoginRequest, http_request: Request):
         username=request.username,
         reason=reason,
     )
-    geo = await asyncio.to_thread(get_geo_by_ip, client_ip)
+    geo = await asyncio.to_thread(get_geo_by_ip, client_ip, country_hint)
 
     await persist_event_record(
         {
@@ -520,6 +740,7 @@ async def login(request: LoginRequest, http_request: Request):
                     "type": request.client_type,
                     "user_agent": request.user_agent,
                     "ip_address": client_ip,
+                    "country_hint": country_hint,
                 },
                 "geo": geo,
                 "attack_type": attack_type,
@@ -557,7 +778,7 @@ async def ingest_security_event(request: SecurityLogIngestRequest):
     if parsed_event.get("event_id") == "4740":
         attack_type, threat_level = "brute_force", "high"
 
-    geo = await asyncio.to_thread(get_geo_by_ip, client_ip)
+    geo = await asyncio.to_thread(get_geo_by_ip, client_ip, None)
     attempt_data = await persist_event_record(
         {
             "username": parsed_event.get("username") or "unknown",
@@ -585,6 +806,7 @@ async def ingest_security_event(request: SecurityLogIngestRequest):
                 "parser_result": parsed_event.get("metadata", {}),
                 "log_source": parsed_event.get("log_source") or request.log_source,
                 "source_host": parsed_event.get("source_host") or request.source_host,
+                "geo": geo,
             },
         }
     )

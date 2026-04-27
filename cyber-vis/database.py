@@ -236,7 +236,7 @@ class LoginDatabase:
                     (latitude IS NOT NULL AND longitude IS NOT NULL)
                     OR (
                         country IS NOT NULL
-                        AND TRIM(country) NOT IN ('', 'Локальное', 'Неизвестно')
+                        AND TRIM(country) NOT IN ('', 'Локальное', 'Неизвестно', 'Спорная геопривязка')
                     )
                 ORDER BY attempt_time DESC
                 LIMIT ?
@@ -258,6 +258,7 @@ class LoginDatabase:
                     city,
                     latitude,
                     longitude,
+                    metadata,
                     success,
                     attack_type,
                     threat_level,
@@ -269,6 +270,8 @@ class LoginDatabase:
                     OR city IS NULL
                     OR attack_type IS NULL
                     OR threat_level IS NULL
+                    OR metadata IS NULL
+                    OR metadata NOT LIKE '%"confidence"%'
                 ORDER BY attempt_time DESC
                 LIMIT ?
                 """,
@@ -282,6 +285,8 @@ class LoginDatabase:
 
         for field_name, field_value in fields.items():
             assignments.append(f"{field_name} = ?")
+            if field_name == "metadata" and isinstance(field_value, (dict, list)):
+                field_value = json.dumps(field_value, ensure_ascii=False)
             values.append(field_value)
 
         if not assignments:
