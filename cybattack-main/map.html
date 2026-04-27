@@ -109,7 +109,7 @@
         }
 
         .maplibregl-map {
-            background: #0f172a;
+            background: #eef4fb;
         }
 
         .maplibregl-canvas-container.maplibregl-interactive,
@@ -124,10 +124,10 @@
 
         .maplibregl-ctrl-group,
         .maplibregl-ctrl-attrib {
-            background: rgba(9, 16, 28, 0.88);
-            border: 1px solid rgba(56, 189, 248, 0.16);
-            color: #d7e3f4;
-            box-shadow: 0 18px 32px rgba(3, 8, 18, 0.34);
+            background: rgba(255, 255, 255, 0.94);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            color: #122033;
+            box-shadow: 0 18px 32px rgba(15, 23, 42, 0.14);
         }
 
         .maplibregl-ctrl button {
@@ -139,7 +139,7 @@
         }
 
         .maplibregl-ctrl-attrib a {
-            color: #8fe6ff;
+            color: #0f6ecd;
         }
 
         .maplibregl-popup {
@@ -201,8 +201,8 @@
             border: 2px solid rgba(255, 255, 255, 0.92);
             background: radial-gradient(circle at 30% 30%, rgba(255, 255, 255, 0.96), var(--marker-color) 58%);
             box-shadow:
-                0 0 0 5px color-mix(in srgb, var(--marker-color) 18%, transparent),
-                0 0 24px color-mix(in srgb, var(--marker-color) 46%, transparent);
+                0 0 0 4px color-mix(in srgb, var(--marker-color) 15%, transparent),
+                0 8px 18px color-mix(in srgb, var(--marker-color) 24%, transparent);
         }
 
         .map-attack-marker::after {
@@ -210,9 +210,8 @@
             position: absolute;
             inset: -9px;
             border-radius: 999px;
-            border: 1px solid color-mix(in srgb, var(--marker-color) 42%, transparent);
-            opacity: 0.55;
-            animation: mapMarkerPulse 1.9s ease-out infinite;
+            border: 1px solid color-mix(in srgb, var(--marker-color) 24%, transparent);
+            opacity: 0.42;
         }
 
         .map-attack-marker.success {
@@ -228,18 +227,6 @@
 
         .map-attack-marker.approx::after {
             inset: -12px;
-        }
-
-        @keyframes mapMarkerPulse {
-            0% {
-                transform: scale(0.86);
-                opacity: 0.72;
-            }
-
-            100% {
-                transform: scale(1.22);
-                opacity: 0;
-            }
         }
 
         .map-legend {
@@ -336,9 +323,9 @@
             </article>
 
             <article class="map-kpi-card surface">
-                <span class="map-kpi-label">Точные координаты</span>
+                <span class="map-kpi-label">Стабильная привязка</span>
                 <strong class="map-kpi-value" id="mapExactValue">0</strong>
-                <span class="map-kpi-copy" id="mapExactCopy">События с точной геопозицией IP.</span>
+                <span class="map-kpi-copy" id="mapExactCopy">Точки выводятся по устойчивой привязке к стране.</span>
             </article>
 
             <article class="map-kpi-card surface">
@@ -359,7 +346,7 @@
             <div class="map-legend">
                 <span><span class="legend-dot legend-success"></span>успешное событие</span>
                 <span><span class="legend-dot legend-failed"></span>неудачное событие или атакующая активность</span>
-                <span><span class="legend-dot legend-approx"></span>приблизительная привязка по стране</span>
+                <span><span class="legend-dot legend-approx"></span>стабильная привязка по центру страны</span>
             </div>
             <div class="map-empty-state" id="mapEmptyState">
                 Координаты появятся после поступления событий с публичных IP-адресов.
@@ -372,6 +359,6 @@
         </div>
     </div>
 
-    <script src="map.js?v=20260427-mapfix"></script>
+    <script src="map.js?v=20260427-locationfix"></script>
 </body>
 </html>

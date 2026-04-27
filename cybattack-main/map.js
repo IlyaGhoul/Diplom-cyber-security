@@ -11,9 +11,9 @@
     const MAP_STYLE = {
         version: 8,
         sources: {
-            "carto-dark-raster": {
+            "carto-light-raster": {
                 type: "raster",
-                tiles: ["https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"],
+                tiles: ["https://basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png"],
                 tileSize: 256,
                 minzoom: 0,
                 maxzoom: 20,
@@ -22,9 +22,9 @@
         },
         layers: [
             {
-                id: "carto-dark-raster-layer",
+                id: "carto-light-raster-layer",
                 type: "raster",
-                source: "carto-dark-raster",
+                source: "carto-light-raster",
             },
         ],
         id: "cyber-vis-map",
@@ -37,30 +37,31 @@
     let mapReady = false;
     let mapMarkers = [];
     let mapAttempts = [];
+    let hasFittedBounds = false;
 
     const countryCoordinates = {
-        Netherlands: [52.1326, 5.2913],
-        "The Netherlands": [52.1326, 5.2913],
-        Russia: [61.524, 105.3188],
-        "Russian Federation": [61.524, 105.3188],
-        "United States": [37.0902, -95.7129],
-        "United States of America": [37.0902, -95.7129],
-        Germany: [51.1657, 10.4515],
-        France: [46.2276, 2.2137],
-        "United Kingdom": [55.3781, -3.436],
-        Poland: [51.9194, 19.1451],
-        Finland: [61.9241, 25.7482],
-        Sweden: [60.1282, 18.6435],
-        China: [35.8617, 104.1954],
-        India: [20.5937, 78.9629],
-        Brazil: [-14.235, -51.9253],
-        Canada: [56.1304, -106.3468],
-        Japan: [36.2048, 138.2529],
-        "South Korea": [35.9078, 127.7669],
-        Turkey: [38.9637, 35.2433],
-        Ukraine: [48.3794, 31.1656],
-        Kazakhstan: [48.0196, 66.9237],
-        "Republic of Lithuania": [55.1694, 23.8813],
+        Netherlands: [52.3676, 4.9041],
+        "The Netherlands": [52.3676, 4.9041],
+        Russia: [55.7558, 37.6173],
+        "Russian Federation": [55.7558, 37.6173],
+        "United States": [38.9072, -77.0369],
+        "United States of America": [38.9072, -77.0369],
+        Germany: [52.52, 13.405],
+        France: [48.8566, 2.3522],
+        "United Kingdom": [51.5072, -0.1276],
+        Poland: [52.2297, 21.0122],
+        Finland: [60.1699, 24.9384],
+        Sweden: [59.3293, 18.0686],
+        China: [39.9042, 116.4074],
+        India: [28.6139, 77.209],
+        Brazil: [-15.7939, -47.8828],
+        Canada: [45.4215, -75.6972],
+        Japan: [35.6762, 139.6503],
+        "South Korea": [37.5665, 126.978],
+        Turkey: [39.9334, 32.8597],
+        Ukraine: [50.4501, 30.5234],
+        Kazakhstan: [51.1694, 71.4491],
+        "Republic of Lithuania": [54.6872, 25.2797],
     };
 
     const countryLabels = {
@@ -168,32 +169,30 @@
     };
 
     const resolveCoordinates = (attempt) => {
-        if (hasExactCoordinates(attempt)) {
-            return {
-                latitude: Number(attempt.latitude),
-                longitude: Number(attempt.longitude),
-                precision: "точные координаты IP",
-            };
-        }
-
         const country = String(attempt?.country || "").trim();
         const countryCenter = countryCoordinates[country];
         if (countryCenter) {
             return {
                 latitude: countryCenter[0],
                 longitude: countryCenter[1],
-                precision: "примерно по стране",
+                precision: "опорная точка страны",
+                mode: "country",
+            };
+        }
+
+        if (hasExactCoordinates(attempt)) {
+            return {
+                latitude: Number(attempt.latitude),
+                longitude: Number(attempt.longitude),
+                precision: "координаты из журнала",
+                mode: "exact",
             };
         }
 
         return null;
     };
 
-    const formatLocation = (attempt) => {
-        const localizedCountry = countryLabels[attempt?.country] || attempt?.country;
-        const parts = [attempt?.city, localizedCountry].filter(Boolean);
-        return parts.length > 0 ? parts.join(", ") : "Неизвестно";
-    };
+    const formatLocation = (attempt) => countryLabels[attempt?.country] || attempt?.country || "Неизвестно";
 
     const setMapEmptyState = (
         visible,
@@ -225,7 +224,7 @@
     const updateMetrics = (attempts) => {
         const items = Array.isArray(attempts) ? attempts : [];
         const plotted = items.filter((attempt) => resolveCoordinates(attempt));
-        const exactCount = plotted.filter(hasExactCoordinates).length;
+        const stableCountryCount = plotted.filter((attempt) => resolveCoordinates(attempt)?.mode === "country").length;
         const countries = new Set(
             plotted
                 .map((attempt) => countryLabels[attempt?.country] || attempt?.country)
@@ -243,12 +242,12 @@
                 ? "Точки с координатами или центрами стран."
                 : "Пока нет точек для отображения."
         );
-        setText("mapExactValue", exactCount);
+        setText("mapExactValue", stableCountryCount);
         setText(
             "mapExactCopy",
-            exactCount > 0
-                ? "События с точной геопозицией IP."
-                : "Сейчас видны только приблизительные привязки."
+            stableCountryCount > 0
+                ? "Точки показаны по устойчивой привязке к стране."
+                : "Привязка по стране появится после новых событий."
         );
         setText("mapCountriesValue", countries.size);
         setText(
@@ -278,13 +277,16 @@
             attempt.source_host,
             attempt.service_name,
         ].filter(Boolean).join(" • ");
+        const exactLocationText = coordinates?.mode === "exact" && attempt?.city
+            ? `${attempt.city}, ${formatLocation(attempt)}`
+            : formatLocation(attempt);
 
         return `
             <div class="attack-map-popup">
                 <strong>${isSuccessful(attempt) ? "Успешное событие" : "Инцидент безопасности"}</strong>
                 <span>Пользователь: ${attempt.username || "неизвестно"}</span>
                 <span>IP: ${attempt.ip_address || "---"}</span>
-                <span>Локация: ${formatLocation(attempt)}</span>
+                <span>Локация: ${exactLocationText}</span>
                 <span>Точность: ${coordinates?.precision || "нет координат"}</span>
                 <span>Тип атаки: ${formatAttackTypeLabel(attempt.attack_type)}</span>
                 <span>Угроза: ${formatThreatLabel(attempt.threat_level)}</span>
@@ -362,7 +364,7 @@
                 return;
             }
 
-            const exact = hasExactCoordinates(attempt);
+            const exact = coordinates.mode === "exact";
             const marker = new maplibregl.Marker({
                 element: createMarkerElement(attempt, exact),
                 anchor: "center",
@@ -389,25 +391,33 @@
 
         if (plottedCount === 0) {
             setMapEmptyState(true);
+            hasFittedBounds = false;
             return;
         }
 
         setMapEmptyState(false);
 
+        if (options.preserveView) {
+            return;
+        }
+
+        if (!hasFittedBounds) {
+            attackMap.fitBounds(bounds, {
+                padding: 64,
+                maxZoom: 4.6,
+                duration: 0,
+            });
+            hasFittedBounds = true;
+            return;
+        }
+
         if (options.panToLatest && latestCoordinates) {
             attackMap.easeTo({
                 center: latestCoordinates,
                 zoom: Math.max(attackMap.getZoom(), 3.4),
-                duration: 1200,
+                duration: 0,
             });
-            return;
         }
-
-        attackMap.fitBounds(bounds, {
-            padding: 64,
-            maxZoom: 4.6,
-            duration: 1200,
-        });
     };
 
     const fetchJson = async (path) => {
@@ -435,7 +445,7 @@
     const pushRealtimeAttempt = (attempt) => {
         mapAttempts.unshift(attempt);
         mapAttempts = mapAttempts.slice(0, 200);
-        renderAttackMap(mapAttempts, { panToLatest: true });
+        renderAttackMap(mapAttempts, { preserveView: true });
         updateLastUpdate();
     };
 

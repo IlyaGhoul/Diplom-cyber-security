@@ -267,8 +267,6 @@ class LoginDatabase:
                 WHERE
                     country IS NULL
                     OR city IS NULL
-                    OR latitude IS NULL
-                    OR longitude IS NULL
                     OR attack_type IS NULL
                     OR threat_level IS NULL
                 ORDER BY attempt_time DESC

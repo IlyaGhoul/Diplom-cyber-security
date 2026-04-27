@@ -160,8 +160,10 @@ def get_geo_by_ip(ip_address: str) -> dict[str, object]:
             return {
                 "country": data.get("country") or fallback["country"],
                 "city": data.get("city"),
-                "latitude": _to_float(data.get("latitude")),
-                "longitude": _to_float(data.get("longitude")),
+                # Geo-IP latitude/longitude is often unstable and misleading for attack maps.
+                # We keep country/city enrichment and let the frontend place a stable point.
+                "latitude": None,
+                "longitude": None,
             }
     except Exception as exc:
         logger.warning("Geo lookup failed for %s: %s", ip_address, exc)
