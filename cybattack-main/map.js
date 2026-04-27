@@ -11,20 +11,20 @@
     const MAP_STYLE = {
         version: 8,
         sources: {
-            "osm-raster": {
+            "carto-dark-raster": {
                 type: "raster",
-                tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+                tiles: ["https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"],
                 tileSize: 256,
                 minzoom: 0,
-                maxzoom: 19,
-                attribution: "© OpenStreetMap contributors",
+                maxzoom: 20,
+                attribution: "© OpenStreetMap contributors © CARTO",
             },
         },
         layers: [
             {
-                id: "osm-raster-layer",
+                id: "carto-dark-raster-layer",
                 type: "raster",
-                source: "osm-raster",
+                source: "carto-dark-raster",
             },
         ],
         id: "cyber-vis-map",
