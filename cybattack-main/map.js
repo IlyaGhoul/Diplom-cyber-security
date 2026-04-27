@@ -8,11 +8,34 @@
             ? `wss://${location.host}/ws/monitor`
             : `ws://${location.host}/ws/monitor`);
 
+    const MAP_STYLE = {
+        version: 8,
+        sources: {
+            "osm-raster": {
+                type: "raster",
+                tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
+                tileSize: 256,
+                minzoom: 0,
+                maxzoom: 19,
+                attribution: "© OpenStreetMap contributors",
+            },
+        },
+        layers: [
+            {
+                id: "osm-raster-layer",
+                type: "raster",
+                source: "osm-raster",
+            },
+        ],
+        id: "cyber-vis-map",
+    };
+
     let ws = null;
     let reconnectTimer = null;
     let refreshTimer = null;
     let attackMap = null;
-    let attackMarkersLayer = null;
+    let mapReady = false;
+    let mapMarkers = [];
     let mapAttempts = [];
 
     const countryCoordinates = {
@@ -37,7 +60,7 @@
         Turkey: [38.9637, 35.2433],
         Ukraine: [48.3794, 31.1656],
         Kazakhstan: [48.0196, 66.9237],
-        "Republic of Lithuania": [55.1694, 23.8813]
+        "Republic of Lithuania": [55.1694, 23.8813],
     };
 
     const countryLabels = {
@@ -63,8 +86,8 @@
         Ukraine: "Украина",
         Kazakhstan: "Казахстан",
         "Republic of Lithuania": "Литва",
-        "Неизвестно": "Неизвестно",
-        "Локальное": "Локальное"
+        Unknown: "Неизвестно",
+        Local: "Локальное",
     };
 
     const logSourceLabels = {
@@ -73,7 +96,7 @@
         manual_test: "Ручной тест",
         log_ingest: "Импорт журнала",
         windows_security: "Журнал Windows Security",
-        linux_auth: "Журнал Linux auth"
+        linux_auth: "Журнал Linux auth",
     };
 
     const attackTypeLabels = {
@@ -82,7 +105,7 @@
         failed_login: "Ошибка авторизации",
         brute_force: "Перебор паролей",
         password_spraying: "Распыление паролей",
-        account_enumeration: "Перебор пользователей"
+        account_enumeration: "Перебор пользователей",
     };
 
     const severityLabels = {
@@ -90,7 +113,7 @@
         high: "Высокий",
         medium: "Средний",
         low: "Низкий",
-        unknown: "Неизвестно"
+        unknown: "Неизвестно",
     };
 
     const byId = (id) => document.getElementById(id);
@@ -103,15 +126,29 @@
     };
 
     const formatDateTime = (value) => {
-        if (!value) return "--";
+        if (!value) {
+            return "--";
+        }
+
         const parsedDate = new Date(value);
-        return Number.isNaN(parsedDate.getTime()) ? String(value) : parsedDate.toLocaleString();
+        return Number.isNaN(parsedDate.getTime())
+            ? String(value)
+            : parsedDate.toLocaleString("ru-RU");
     };
 
     const formatTimeOnly = (value) => {
-        if (!value) return "--";
+        if (!value) {
+            return "--";
+        }
+
         const parsedDate = new Date(value);
-        return Number.isNaN(parsedDate.getTime()) ? String(value) : parsedDate.toLocaleTimeString();
+        return Number.isNaN(parsedDate.getTime())
+            ? String(value)
+            : parsedDate.toLocaleTimeString("ru-RU", {
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+            });
     };
 
     const formatLogSource = (source) => logSourceLabels[source] || source || "неизвестно";
@@ -135,7 +172,7 @@
             return {
                 latitude: Number(attempt.latitude),
                 longitude: Number(attempt.longitude),
-                precision: "точные координаты IP"
+                precision: "точные координаты IP",
             };
         }
 
@@ -145,7 +182,7 @@
             return {
                 latitude: countryCenter[0],
                 longitude: countryCenter[1],
-                precision: "примерно по стране"
+                precision: "примерно по стране",
             };
         }
 
@@ -163,18 +200,24 @@
         text = "Координаты появятся после поступления событий с публичных IP-адресов."
     ) => {
         const element = byId("mapEmptyState");
-        if (!element) return;
+        if (!element) {
+            return;
+        }
+
         element.textContent = text;
         element.style.display = visible ? "block" : "none";
     };
 
     const updateLastUpdate = () => {
-        setText("mapLastUpdate", new Date().toLocaleTimeString());
+        setText("mapLastUpdate", new Date().toLocaleTimeString("ru-RU"));
     };
 
     const updateStreamStatus = (connected) => {
         const element = byId("mapWsStatus");
-        if (!element) return;
+        if (!element) {
+            return;
+        }
+
         element.textContent = connected ? "Поток онлайн" : "Поток офлайн";
         element.className = `status-pill ${connected ? "online" : "offline"}`;
     };
@@ -194,104 +237,177 @@
             : "Источник появится после первого события";
 
         setText("mapPlottedValue", plotted.length);
-        setText("mapPlottedCopy", plotted.length > 0 ? "Точки с координатами или центрами стран." : "Пока нет точек для отображения.");
+        setText(
+            "mapPlottedCopy",
+            plotted.length > 0
+                ? "Точки с координатами или центрами стран."
+                : "Пока нет точек для отображения."
+        );
         setText("mapExactValue", exactCount);
-        setText("mapExactCopy", exactCount > 0 ? "События с точной геопозицией IP." : "Сейчас видны только приблизительные привязки.");
+        setText(
+            "mapExactCopy",
+            exactCount > 0
+                ? "События с точной геопозицией IP."
+                : "Сейчас видны только приблизительные привязки."
+        );
         setText("mapCountriesValue", countries.size);
-        setText("mapCountriesCopy", countries.size > 0 ? `${Array.from(countries).slice(0, 3).join(", ")}${countries.size > 3 ? "..." : ""}` : "География заполнится после новых событий.");
-        setText("mapLatestValue", latest ? formatTimeOnly(latest.attempt_time || latest.timestamp || latest.created_at) : "--");
+        setText(
+            "mapCountriesCopy",
+            countries.size > 0
+                ? `${Array.from(countries).slice(0, 3).join(", ")}${countries.size > 3 ? "..." : ""}`
+                : "География заполнится после новых событий."
+        );
+        setText(
+            "mapLatestValue",
+            latest ? formatTimeOnly(latest.attempt_time || latest.timestamp || latest.created_at) : "--"
+        );
         setText("mapLatestCopy", latestSource);
     };
 
-    const initAttackMap = () => {
-        const mapElement = byId("attackMap");
-        if (!mapElement || !window.L || attackMap) return;
-
-        attackMap = L.map(mapElement, {
-            scrollWheelZoom: false,
-            worldCopyJump: true
-        }).setView([20, 0], 2);
-
-        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-            maxZoom: 18,
-            attribution: "&copy; OpenStreetMap"
-        }).addTo(attackMap);
-
-        attackMarkersLayer = L.featureGroup().addTo(attackMap);
-        setTimeout(() => attackMap.invalidateSize(), 250);
+    const createMarkerElement = (attempt, exact) => {
+        const element = document.createElement("div");
+        element.className = `map-attack-marker ${isSuccessful(attempt) ? "success" : "failed"} ${exact ? "exact" : "approx"}`;
+        element.setAttribute("aria-hidden", "true");
+        return element;
     };
 
-    const createMapPopup = (attempt) => {
+    const createMapPopupHtml = (attempt) => {
         const coordinates = resolveCoordinates(attempt);
         const sourceText = [
             formatLogSource(attempt.log_source),
             attempt.source_host,
-            attempt.service_name
+            attempt.service_name,
         ].filter(Boolean).join(" • ");
 
         return `
-            <strong>${isSuccessful(attempt) ? "Успешное событие" : "Инцидент безопасности"}</strong><br>
-            Пользователь: ${attempt.username || "неизвестно"}<br>
-            IP: ${attempt.ip_address || "---"}<br>
-            Локация: ${formatLocation(attempt)}<br>
-            Точность: ${coordinates?.precision || "нет координат"}<br>
-            Тип атаки: ${formatAttackTypeLabel(attempt.attack_type)}<br>
-            Угроза: ${formatThreatLabel(attempt.threat_level)}<br>
-            ${sourceText ? `Источник: ${sourceText}<br>` : ""}
-            Время: ${formatDateTime(attempt.attempt_time || attempt.timestamp || attempt.created_at)}
+            <div class="attack-map-popup">
+                <strong>${isSuccessful(attempt) ? "Успешное событие" : "Инцидент безопасности"}</strong>
+                <span>Пользователь: ${attempt.username || "неизвестно"}</span>
+                <span>IP: ${attempt.ip_address || "---"}</span>
+                <span>Локация: ${formatLocation(attempt)}</span>
+                <span>Точность: ${coordinates?.precision || "нет координат"}</span>
+                <span>Тип атаки: ${formatAttackTypeLabel(attempt.attack_type)}</span>
+                <span>Угроза: ${formatThreatLabel(attempt.threat_level)}</span>
+                ${sourceText ? `<span>Источник: ${sourceText}</span>` : ""}
+                <span class="popup-muted">Время: ${formatDateTime(attempt.attempt_time || attempt.timestamp || attempt.created_at)}</span>
+            </div>
         `;
+    };
+
+    const clearMarkers = () => {
+        mapMarkers.forEach((marker) => marker.remove());
+        mapMarkers = [];
+    };
+
+    const initAttackMap = () => {
+        const mapElement = byId("attackMap");
+        if (!mapElement || !window.maplibregl || attackMap) {
+            return;
+        }
+
+        attackMap = new maplibregl.Map({
+            container: mapElement,
+            style: MAP_STYLE,
+            center: [0, 20],
+            zoom: 1.6,
+            maxZoom: 8,
+            minZoom: 1,
+            renderWorldCopies: true,
+        });
+
+        attackMap.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+        if (attackMap.dragRotate) {
+            attackMap.dragRotate.disable();
+        }
+        if (attackMap.touchPitch) {
+            attackMap.touchPitch.disable();
+        }
+
+        attackMap.on("load", () => {
+            mapReady = true;
+            renderAttackMap(mapAttempts);
+            setTimeout(() => attackMap.resize(), 250);
+        });
+
+        attackMap.on("error", (event) => {
+            console.error("Ошибка MapLibre:", event?.error || event);
+        });
+
+        window.addEventListener("resize", () => {
+            if (attackMap) {
+                attackMap.resize();
+            }
+        });
     };
 
     const renderAttackMap = (attempts, options = {}) => {
         initAttackMap();
 
-        if (!attackMap || !attackMarkersLayer) {
-            setMapEmptyState(true, "Карта не загрузилась. Проверь подключение Leaflet CDN.");
+        const items = Array.isArray(attempts) ? attempts : [];
+        updateMetrics(items);
+
+        if (!attackMap || !mapReady) {
             return;
         }
 
-        attackMarkersLayer.clearLayers();
-        const items = Array.isArray(attempts) ? attempts : [];
-        const plotted = [];
+        clearMarkers();
 
-        items.forEach((attempt) => {
+        const bounds = new maplibregl.LngLatBounds();
+        let plottedCount = 0;
+        let latestCoordinates = null;
+
+        items.forEach((attempt, index) => {
             const coordinates = resolveCoordinates(attempt);
             if (!coordinates) {
                 return;
             }
 
-            plotted.push(attempt);
             const exact = hasExactCoordinates(attempt);
-            const color = isSuccessful(attempt) ? "#22c55e" : "#ef4444";
-            const marker = L.circleMarker([coordinates.latitude, coordinates.longitude], {
-                radius: exact ? 8 : 11,
-                color,
-                fillColor: color,
-                fillOpacity: exact ? 0.88 : 0.5,
-                weight: 2,
-                dashArray: exact ? null : "5 5"
-            });
+            const marker = new maplibregl.Marker({
+                element: createMarkerElement(attempt, exact),
+                anchor: "center",
+            })
+                .setLngLat([coordinates.longitude, coordinates.latitude])
+                .setPopup(
+                    new maplibregl.Popup({
+                        offset: 18,
+                        closeButton: false,
+                        closeOnMove: true,
+                        maxWidth: "360px",
+                    }).setHTML(createMapPopupHtml(attempt))
+                )
+                .addTo(attackMap);
 
-            marker.bindPopup(createMapPopup(attempt));
-            marker.addTo(attackMarkersLayer);
+            mapMarkers.push(marker);
+            bounds.extend([coordinates.longitude, coordinates.latitude]);
+            plottedCount += 1;
+
+            if (index === 0) {
+                latestCoordinates = [coordinates.longitude, coordinates.latitude];
+            }
         });
 
-        setMapEmptyState(plotted.length === 0);
-        updateMetrics(items);
-
-        if (plotted.length > 0) {
-            const bounds = attackMarkersLayer.getBounds();
-            if (bounds.isValid()) {
-                if (options.panToLatest) {
-                    const latestCoordinates = resolveCoordinates(plotted[0]);
-                    if (latestCoordinates) {
-                        attackMap.panTo([latestCoordinates.latitude, latestCoordinates.longitude], { animate: true });
-                    }
-                } else {
-                    attackMap.fitBounds(bounds.pad(0.25), { maxZoom: 6 });
-                }
-            }
+        if (plottedCount === 0) {
+            setMapEmptyState(true);
+            return;
         }
+
+        setMapEmptyState(false);
+
+        if (options.panToLatest && latestCoordinates) {
+            attackMap.easeTo({
+                center: latestCoordinates,
+                zoom: Math.max(attackMap.getZoom(), 3.4),
+                duration: 1200,
+            });
+            return;
+        }
+
+        attackMap.fitBounds(bounds, {
+            padding: 64,
+            maxZoom: 4.6,
+            duration: 1200,
+        });
     };
 
     const fetchJson = async (path) => {
@@ -324,7 +440,9 @@
     };
 
     const handleWebSocketMessage = (message) => {
-        if (!message?.type) return;
+        if (!message?.type) {
+            return;
+        }
 
         if (message.type === "init") {
             return;
