@@ -126,6 +126,37 @@
         }
     };
 
+    const getAttemptIdentity = (attempt) => {
+        if (attempt?.id !== undefined && attempt?.id !== null) {
+            return `id:${attempt.id}`;
+        }
+
+        return [
+            attempt?.ip_address || "",
+            attempt?.username || "",
+            attempt?.attempt_time || attempt?.timestamp || attempt?.created_at || "",
+            attempt?.attack_type || "",
+            attempt?.country || "",
+        ].join("|");
+    };
+
+    const normalizeAttempts = (attempts) => {
+        const seen = new Set();
+        const uniqueItems = [];
+
+        (Array.isArray(attempts) ? attempts : []).forEach((attempt) => {
+            const key = getAttemptIdentity(attempt);
+            if (!key || seen.has(key)) {
+                return;
+            }
+
+            seen.add(key);
+            uniqueItems.push(attempt);
+        });
+
+        return uniqueItems;
+    };
+
     const formatDateTime = (value) => {
         if (!value) {
             return "--";
@@ -222,7 +253,7 @@
     };
 
     const updateMetrics = (attempts) => {
-        const items = Array.isArray(attempts) ? attempts : [];
+        const items = normalizeAttempts(attempts);
         const plotted = items.filter((attempt) => resolveCoordinates(attempt));
         const stableCountryCount = plotted.filter((attempt) => resolveCoordinates(attempt)?.mode === "country").length;
         const countries = new Set(
@@ -345,7 +376,7 @@
     const renderAttackMap = (attempts, options = {}) => {
         initAttackMap();
 
-        const items = Array.isArray(attempts) ? attempts : [];
+        const items = normalizeAttempts(attempts);
         updateMetrics(items);
 
         if (!attackMap || !mapReady) {
@@ -432,7 +463,7 @@
         try {
             const data = await fetchJson("/api/attack-map?limit=200");
             if (data.success) {
-                mapAttempts = data.data || [];
+                mapAttempts = normalizeAttempts(data.data || []);
                 renderAttackMap(mapAttempts);
                 updateLastUpdate();
             }
@@ -443,8 +474,7 @@
     };
 
     const pushRealtimeAttempt = (attempt) => {
-        mapAttempts.unshift(attempt);
-        mapAttempts = mapAttempts.slice(0, 200);
+        mapAttempts = normalizeAttempts([attempt, ...mapAttempts]).slice(0, 200);
         renderAttackMap(mapAttempts, { preserveView: true });
         updateLastUpdate();
     };
@@ -458,7 +488,7 @@
             return;
         }
 
-        if ((message.type === "login_attempt" || message.type === "security_event") && message.data) {
+        if (message.type === "login_attempt" && message.data) {
             pushRealtimeAttempt(message.data);
         }
     };
