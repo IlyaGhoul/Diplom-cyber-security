@@ -1,17 +1,22 @@
-import os
-import sys
-import requests
-import threading
 import logging
+import math
+import os
 import socket
+import sys
+import threading
 from pathlib import Path
-from PyQt6 import QtWidgets, QtCore, QtGui
+
+import requests
+from PyQt6 import QtCore, QtGui, QtWidgets
+
 from loginui import Ui_MainWindow
 
 DEFAULT_API_BASE = "https://api.cybattack.ru"
+WINDOW_WIDTH = 1080
+WINDOW_HEIGHT = 680
 
 
-def load_env_file(path: Path):
+def load_env_file(path: Path) -> None:
     if not path.exists():
         return
 
@@ -21,12 +26,10 @@ def load_env_file(path: Path):
             continue
 
         key, value = line.split("=", 1)
-        key = key.strip()
-        value = value.strip().strip('"').strip("'")
-        os.environ.setdefault(key, value)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
-def configure_environment():
+def configure_environment() -> None:
     script_dir = Path(__file__).resolve().parent
     load_env_file(script_dir / ".env")
     load_env_file(script_dir.parent / ".env")
@@ -38,242 +41,670 @@ def get_api_base() -> str:
 
 configure_environment()
 
-# Настройка логирования
 logging.basicConfig(
     level=logging.DEBUG,
-    format='%(asctime)s - %(levelname)s - %(message)s',
-    handlers=[
-        logging.StreamHandler(sys.stdout)
-    ]
+    format="%(asctime)s - %(levelname)s - %(message)s",
+    handlers=[logging.StreamHandler(sys.stdout)],
 )
 logger = logging.getLogger(__name__)
+
+
+class SignalPreviewWidget(QtWidgets.QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.phase = 0
+        self.setMinimumHeight(300)
+        self.setAttribute(QtCore.Qt.WidgetAttribute.WA_TranslucentBackground)
+
+        self.animation_timer = QtCore.QTimer(self)
+        self.animation_timer.timeout.connect(self.advance_phase)
+        self.animation_timer.start(55)
+
+    def advance_phase(self) -> None:
+        self.phase = (self.phase + 3) % 360
+        self.update()
+
+    def paintEvent(self, event) -> None:
+        painter = QtGui.QPainter(self)
+        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        rect = self.rect().adjusted(6, 6, -6, -6)
+
+        panel_gradient = QtGui.QLinearGradient(rect.topLeft(), rect.bottomRight())
+        panel_gradient.setColorAt(0.0, QtGui.QColor(11, 22, 46, 240))
+        panel_gradient.setColorAt(1.0, QtGui.QColor(7, 14, 28, 215))
+        painter.setPen(QtGui.QPen(QtGui.QColor(116, 164, 255, 42), 1))
+        painter.setBrush(panel_gradient)
+        painter.drawRoundedRect(rect, 30, 30)
+
+        center = QtCore.QPointF(rect.center().x() - 6, rect.center().y() - 8)
+        base_radius = min(rect.width(), rect.height()) * 0.28
+
+        sweep_rect = QtCore.QRectF(
+            center.x() - base_radius,
+            center.y() - base_radius,
+            base_radius * 2,
+            base_radius * 2,
+        )
+        painter.setPen(QtCore.Qt.PenStyle.NoPen)
+        painter.setBrush(QtGui.QColor(76, 219, 255, 34))
+        painter.drawPie(sweep_rect, int((self.phase - 18) * 16), int(36 * 16))
+
+        for index in range(4):
+            ring_radius = base_radius * (0.35 + index * 0.22)
+            ring_color = QtGui.QColor(118, 174, 255, 58 - index * 10)
+            painter.setPen(QtGui.QPen(ring_color, 1.3))
+            painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+            painter.drawEllipse(center, ring_radius, ring_radius)
+
+        painter.setPen(QtGui.QPen(QtGui.QColor(118, 174, 255, 40), 1))
+        painter.drawLine(
+            QtCore.QPointF(center.x() - base_radius * 1.25, center.y()),
+            QtCore.QPointF(center.x() + base_radius * 1.25, center.y()),
+        )
+        painter.drawLine(
+            QtCore.QPointF(center.x(), center.y() - base_radius * 1.25),
+            QtCore.QPointF(center.x(), center.y() + base_radius * 1.25),
+        )
+
+        painter.setPen(QtGui.QPen(QtGui.QColor(0, 230, 176, 140), 2.2))
+        for orbit in (0.72, 0.88):
+            orbit_rect = QtCore.QRectF(
+                center.x() - base_radius * orbit,
+                center.y() - base_radius * orbit,
+                base_radius * orbit * 2,
+                base_radius * orbit * 2,
+            )
+            painter.drawArc(orbit_rect, 16 * (self.phase + 15), 16 * 42)
+
+        points = [
+            (0.46, 36, QtGui.QColor(77, 226, 177)),
+            (0.75, 112, QtGui.QColor(117, 206, 255)),
+            (0.62, 214, QtGui.QColor(255, 110, 136)),
+            (0.88, 292, QtGui.QColor(255, 196, 87)),
+        ]
+        for idx, (distance, angle, color) in enumerate(points):
+            radians = math.radians(angle + self.phase * (0.55 + idx * 0.06))
+            pulse = 1 + 0.18 * math.sin(math.radians(self.phase * 2 + idx * 65))
+            x = center.x() + math.cos(radians) * base_radius * distance
+            y = center.y() + math.sin(radians) * base_radius * distance
+
+            glow_color = QtGui.QColor(color)
+            glow_color.setAlpha(56)
+            painter.setBrush(glow_color)
+            painter.setPen(QtCore.Qt.PenStyle.NoPen)
+            painter.drawEllipse(QtCore.QPointF(x, y), 12 * pulse, 12 * pulse)
+
+            painter.setBrush(color)
+            painter.drawEllipse(QtCore.QPointF(x, y), 4.5 * pulse, 4.5 * pulse)
+
+        waveform = QtGui.QPainterPath()
+        waveform.moveTo(rect.left() + 24, rect.bottom() - 58)
+        for step in range(10):
+            x = rect.left() + 24 + step * ((rect.width() - 48) / 9)
+            y = rect.bottom() - 58 - math.sin(math.radians(step * 33 + self.phase * 1.8)) * 18
+            waveform.lineTo(x, y)
+        painter.setPen(QtGui.QPen(QtGui.QColor(84, 222, 255, 165), 2))
+        painter.drawPath(waveform)
+
+        caption_font = QtGui.QFont("Segoe UI Semibold", 10)
+        painter.setFont(caption_font)
+        painter.setPen(QtGui.QColor(155, 198, 255, 215))
+        painter.drawText(rect.adjusted(24, 22, -24, -24), "Живой контур потока")
+
+        meta_font = QtGui.QFont("Segoe UI", 10)
+        painter.setFont(meta_font)
+        painter.setPen(QtGui.QColor(185, 205, 234, 168))
+        painter.drawText(
+            QtCore.QRectF(rect.left() + 24, rect.bottom() - 42, rect.width() - 48, 22),
+            QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignVCenter,
+            "Клиент -> API -> База данных -> Мониторинг",
+        )
 
 
 class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
     def __init__(self):
         super().__init__()
         self.setupUi(self)
-        
-        # Настройка полей ввода
-        self.lineEdit.setText("ilya")  # Логин
-        self.lineEdit_2.setText("1111")  # Пароль
+        self.api_base = get_api_base()
+        self.statusLabel = None
+        self.statusFrame = None
+
+        self.configure_window()
+        self.build_visual_layout()
+        self.apply_styles()
+        self.populate_defaults()
+        self.bind_actions()
+        self.set_status_message("Клиент готов к отправке события.", "idle")
+
+        logger.info("Инициализация desktop-клиента завершена")
+
+    def configure_window(self) -> None:
+        self.resize(WINDOW_WIDTH, WINDOW_HEIGHT)
+        self.setFixedSize(WINDOW_WIDTH, WINDOW_HEIGHT)
+        self.setWindowTitle("Cyber Vis Desktop")
+        self.centralwidget.setAttribute(QtCore.Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.menubar.hide()
+        self.statusbar.hide()
+
+    def build_visual_layout(self) -> None:
+        main_layout = QtWidgets.QHBoxLayout(self.centralwidget)
+        main_layout.setContentsMargins(34, 30, 34, 30)
+        main_layout.setSpacing(24)
+
+        art_panel = QtWidgets.QFrame(self.centralwidget)
+        art_panel.setObjectName("artPanel")
+        art_panel.setFixedWidth(390)
+        art_panel.setAttribute(QtCore.Qt.WidgetAttribute.WA_StyledBackground, True)
+
+        auth_panel = QtWidgets.QFrame(self.centralwidget)
+        auth_panel.setObjectName("authPanel")
+        auth_panel.setAttribute(QtCore.Qt.WidgetAttribute.WA_StyledBackground, True)
+
+        main_layout.addWidget(art_panel)
+        main_layout.addWidget(auth_panel, 1)
+
+        self.apply_shadow(art_panel, QtGui.QColor(16, 36, 82, 72), 34, 0, 18)
+        self.apply_shadow(auth_panel, QtGui.QColor(16, 36, 82, 72), 38, 0, 22)
+
+        art_layout = QtWidgets.QVBoxLayout(art_panel)
+        art_layout.setContentsMargins(28, 28, 28, 28)
+        art_layout.setSpacing(18)
+
+        art_badge = QtWidgets.QLabel("CYBER VIS / DESKTOP", art_panel)
+        art_badge.setObjectName("artBadge")
+
+        art_title = QtWidgets.QLabel("Локальный клиент\nвизуализации входа", art_panel)
+        art_title.setObjectName("artTitle")
+
+        art_text = QtWidgets.QLabel(
+            "Отправляет событие авторизации в Cyber Vis и поддерживает демонстрацию реального потока без лишних действий.",
+            art_panel,
+        )
+        art_text.setObjectName("artText")
+        art_text.setWordWrap(True)
+
+        preview = SignalPreviewWidget(art_panel)
+        preview.setObjectName("signalPreview")
+
+        chip_row = QtWidgets.QHBoxLayout()
+        chip_row.setSpacing(10)
+        for title in ("HTTPS", "SQLite", "Realtime"):
+            chip = QtWidgets.QLabel(title, art_panel)
+            chip.setProperty("chip", True)
+            chip.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+            chip_row.addWidget(chip)
+
+        endpoint_frame = QtWidgets.QFrame(art_panel)
+        endpoint_frame.setObjectName("endpointFrame")
+        endpoint_layout = QtWidgets.QVBoxLayout(endpoint_frame)
+        endpoint_layout.setContentsMargins(18, 16, 18, 16)
+        endpoint_layout.setSpacing(6)
+
+        endpoint_caption = QtWidgets.QLabel("Текущий адрес API", endpoint_frame)
+        endpoint_caption.setObjectName("endpointCaption")
+
+        endpoint_value = QtWidgets.QLabel(self.api_base.replace("https://", "").replace("http://", ""), endpoint_frame)
+        endpoint_value.setObjectName("endpointValue")
+
+        endpoint_hint = QtWidgets.QLabel("События сразу попадают в backend и становятся доступны в панели мониторинга.", endpoint_frame)
+        endpoint_hint.setObjectName("endpointHint")
+        endpoint_hint.setWordWrap(True)
+
+        endpoint_layout.addWidget(endpoint_caption)
+        endpoint_layout.addWidget(endpoint_value)
+        endpoint_layout.addWidget(endpoint_hint)
+
+        art_layout.addWidget(art_badge)
+        art_layout.addWidget(art_title)
+        art_layout.addWidget(art_text)
+        art_layout.addWidget(preview, 1)
+        art_layout.addLayout(chip_row)
+        art_layout.addWidget(endpoint_frame)
+
+        auth_layout = QtWidgets.QVBoxLayout(auth_panel)
+        auth_layout.setContentsMargins(34, 34, 34, 34)
+        auth_layout.setSpacing(16)
+
+        form_badge = QtWidgets.QLabel("ПАНЕЛЬ ВХОДА", auth_panel)
+        form_badge.setObjectName("formBadge")
+
+        self.label.setParent(auth_panel)
+        self.label.setObjectName("formTitle")
+        self.label.setText("Авторизация оператора")
+        self.label.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignVCenter)
+
+        subtitle = QtWidgets.QLabel(
+            "Введите учетные данные и отправьте событие авторизации в поток Cyber Vis.",
+            auth_panel,
+        )
+        subtitle.setObjectName("formSubtitle")
+        subtitle.setWordWrap(True)
+
+        self.label_2.setParent(auth_panel)
+        self.label_2.setObjectName("fieldCaption")
+        self.label_2.setText("Логин")
+        self.label_2.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignBottom)
+
+        self.lineEdit.setParent(auth_panel)
+        self.lineEdit.setObjectName("fieldInput")
+        self.lineEdit.setPlaceholderText("Введите имя пользователя")
+        self.lineEdit.setClearButtonEnabled(True)
+
+        self.label_3.setParent(auth_panel)
+        self.label_3.setObjectName("fieldCaption")
+        self.label_3.setText("Пароль")
+        self.label_3.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignBottom)
+
+        self.lineEdit_2.setParent(auth_panel)
+        self.lineEdit_2.setObjectName("fieldInput")
+        self.lineEdit_2.setPlaceholderText("Введите пароль")
         self.lineEdit_2.setEchoMode(QtWidgets.QLineEdit.EchoMode.Password)
-        
-        # Настройка кнопок
-        self.pushButton.clicked.connect(self.send_data_in_thread)  # Кнопка "Войти"
-        self.pushButton_2.clicked.connect(self.close)  # Кнопка "Выйти"
-        
-        # Создаем статусный лейбл
-        self.statusLabel = QtWidgets.QLabel("Готов к отправке", parent=self.centralwidget)
-        self.statusLabel.setGeometry(QtCore.QRect(170, 530, 471, 30))
-        self.statusLabel.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-        
-        self.setWindowTitle("Auth Sender")
-        
-        # Блокируем изменение размера окна
-        self.setFixedSize(self.size())
-        
-        logger.info("Инициализация приложения завершена")
-    
-    def send_data_in_thread(self):
-        """Запуск отправки в отдельном потоке"""
-        logger.info("Нажата кнопка 'Войти'")
-        
+
+        credentials_note = QtWidgets.QLabel(
+            "Клиент использует защищенный POST-запрос и передает IP рабочего места вместе с событием.",
+            auth_panel,
+        )
+        credentials_note.setObjectName("credentialsNote")
+        credentials_note.setWordWrap(True)
+
+        self.statusFrame = QtWidgets.QFrame(auth_panel)
+        self.statusFrame.setObjectName("statusFrame")
+        self.statusFrame.setProperty("state", "idle")
+        self.statusFrame.setAttribute(QtCore.Qt.WidgetAttribute.WA_StyledBackground, True)
+        status_layout = QtWidgets.QHBoxLayout(self.statusFrame)
+        status_layout.setContentsMargins(18, 14, 18, 14)
+        status_layout.setSpacing(10)
+
+        self.statusLabel = QtWidgets.QLabel(self.statusFrame)
+        self.statusLabel.setObjectName("statusLabel")
+        self.statusLabel.setWordWrap(True)
+        status_layout.addWidget(self.statusLabel)
+
+        button_row = QtWidgets.QHBoxLayout()
+        button_row.setSpacing(14)
+
+        self.pushButton.setParent(auth_panel)
+        self.pushButton.setObjectName("primaryButton")
+        self.pushButton.setText("Войти в систему")
+        self.pushButton.setCursor(QtGui.QCursor(QtCore.Qt.CursorShape.PointingHandCursor))
+
+        self.pushButton_2.setParent(auth_panel)
+        self.pushButton_2.setObjectName("secondaryButton")
+        self.pushButton_2.setText("Закрыть")
+        self.pushButton_2.setCursor(QtGui.QCursor(QtCore.Qt.CursorShape.PointingHandCursor))
+
+        button_row.addWidget(self.pushButton, 2)
+        button_row.addWidget(self.pushButton_2, 1)
+
+        auth_layout.addWidget(form_badge)
+        auth_layout.addWidget(self.label)
+        auth_layout.addWidget(subtitle)
+        auth_layout.addSpacing(8)
+        auth_layout.addWidget(self.label_2)
+        auth_layout.addWidget(self.lineEdit)
+        auth_layout.addWidget(self.label_3)
+        auth_layout.addWidget(self.lineEdit_2)
+        auth_layout.addWidget(credentials_note)
+        auth_layout.addSpacing(8)
+        auth_layout.addWidget(self.statusFrame)
+        auth_layout.addStretch()
+        auth_layout.addLayout(button_row)
+
+        self.apply_shadow(self.pushButton, QtGui.QColor(85, 165, 255, 72), 28, 0, 10)
+
+    def apply_styles(self) -> None:
+        self.setStyleSheet(
+            """
+            QWidget#centralwidget {
+                background:
+                    qradialgradient(cx:0.12, cy:0.08, radius:1.25, fx:0.12, fy:0.08,
+                        stop:0 rgba(46, 102, 198, 255),
+                        stop:0.26 rgba(16, 33, 72, 255),
+                        stop:0.7 rgba(7, 14, 29, 255),
+                        stop:1 rgba(3, 8, 18, 255));
+                color: #eef4ff;
+                font-family: "Segoe UI";
+            }
+            QFrame#artPanel, QFrame#authPanel {
+                border-radius: 32px;
+                border: 1px solid rgba(123, 163, 255, 42);
+                background:
+                    qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                        stop:0 rgba(10, 20, 38, 228),
+                        stop:1 rgba(6, 12, 24, 218));
+            }
+            QLabel#artBadge, QLabel#formBadge {
+                color: #86d5ff;
+                font-size: 11px;
+                font-weight: 700;
+                letter-spacing: 1.8px;
+            }
+            QLabel#artTitle {
+                color: #f6fbff;
+                font-size: 30px;
+                font-weight: 700;
+                line-height: 1.12;
+            }
+            QLabel#artText, QLabel#formSubtitle, QLabel#credentialsNote, QLabel#endpointHint {
+                color: rgba(214, 228, 248, 0.82);
+                font-size: 14px;
+                line-height: 1.45;
+            }
+            QLabel[chip="true"] {
+                padding: 10px 14px;
+                border-radius: 16px;
+                background: rgba(255, 255, 255, 0.06);
+                border: 1px solid rgba(133, 179, 255, 0.18);
+                color: #d7ebff;
+                font-size: 12px;
+                font-weight: 600;
+            }
+            QFrame#endpointFrame {
+                border-radius: 24px;
+                background: rgba(255, 255, 255, 0.04);
+                border: 1px solid rgba(133, 179, 255, 0.14);
+            }
+            QLabel#endpointCaption {
+                color: #8bc8ff;
+                font-size: 11px;
+                font-weight: 700;
+                letter-spacing: 1.4px;
+            }
+            QLabel#endpointValue {
+                color: #f3f8ff;
+                font-size: 22px;
+                font-weight: 700;
+            }
+            QLabel#formTitle {
+                color: #f7fbff;
+                font-size: 34px;
+                font-weight: 700;
+                padding: 0;
+            }
+            QLabel#fieldCaption {
+                color: #d5e8ff;
+                font-size: 14px;
+                font-weight: 600;
+                padding-left: 2px;
+            }
+            QLineEdit#fieldInput {
+                min-height: 58px;
+                padding: 0 18px;
+                border-radius: 18px;
+                border: 1px solid rgba(126, 164, 255, 0.18);
+                background: rgba(5, 12, 25, 0.72);
+                color: #f3f8ff;
+                font-size: 16px;
+                selection-background-color: rgba(76, 146, 255, 0.65);
+            }
+            QLineEdit#fieldInput:focus {
+                border: 1px solid rgba(92, 184, 255, 0.92);
+                background: rgba(7, 16, 30, 0.94);
+            }
+            QLineEdit#fieldInput::placeholder {
+                color: rgba(193, 210, 233, 0.48);
+            }
+            QFrame#statusFrame {
+                border-radius: 20px;
+                border: 1px solid rgba(133, 179, 255, 0.16);
+                background: rgba(255, 255, 255, 0.05);
+            }
+            QFrame#statusFrame[state="idle"] {
+                background: rgba(90, 128, 198, 0.1);
+                border: 1px solid rgba(128, 172, 255, 0.18);
+            }
+            QFrame#statusFrame[state="pending"] {
+                background: rgba(255, 196, 87, 0.1);
+                border: 1px solid rgba(255, 196, 87, 0.28);
+            }
+            QFrame#statusFrame[state="success"] {
+                background: rgba(61, 212, 161, 0.1);
+                border: 1px solid rgba(61, 212, 161, 0.28);
+            }
+            QFrame#statusFrame[state="error"] {
+                background: rgba(255, 107, 138, 0.1);
+                border: 1px solid rgba(255, 107, 138, 0.28);
+            }
+            QLabel#statusLabel {
+                color: #ecf5ff;
+                font-size: 14px;
+                font-weight: 600;
+            }
+            QPushButton {
+                min-height: 58px;
+                border-radius: 18px;
+                font-size: 16px;
+                font-weight: 700;
+                padding: 0 24px;
+            }
+            QPushButton#primaryButton {
+                color: #ffffff;
+                border: 0;
+                background:
+                    qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                        stop:0 #2b8cff,
+                        stop:0.56 #4f7cff,
+                        stop:1 #00c8ff);
+            }
+            QPushButton#primaryButton:hover {
+                background:
+                    qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                        stop:0 #3c98ff,
+                        stop:0.56 #6688ff,
+                        stop:1 #22d3ff);
+            }
+            QPushButton#primaryButton:pressed {
+                background: #2d73d9;
+            }
+            QPushButton#primaryButton:disabled {
+                color: rgba(255, 255, 255, 0.72);
+                background: rgba(87, 136, 214, 0.48);
+            }
+            QPushButton#secondaryButton {
+                color: #d8ebff;
+                border: 1px solid rgba(126, 164, 255, 0.22);
+                background: rgba(255, 255, 255, 0.04);
+            }
+            QPushButton#secondaryButton:hover {
+                background: rgba(255, 255, 255, 0.08);
+                border: 1px solid rgba(126, 164, 255, 0.36);
+            }
+            QPushButton#secondaryButton:pressed {
+                background: rgba(255, 255, 255, 0.12);
+            }
+            """
+        )
+
+    def bind_actions(self) -> None:
+        self.pushButton.clicked.connect(self.send_data_in_thread)
+        self.pushButton_2.clicked.connect(self.close)
+        self.lineEdit.returnPressed.connect(self.send_data_in_thread)
+        self.lineEdit_2.returnPressed.connect(self.send_data_in_thread)
+        self.pushButton.setDefault(True)
+
+    def populate_defaults(self) -> None:
+        self.lineEdit.setText("ilya")
+        self.lineEdit_2.setText("1111")
+        self.lineEdit.setFocus()
+
+    def apply_shadow(
+        self,
+        widget: QtWidgets.QWidget,
+        color: QtGui.QColor,
+        blur_radius: int,
+        offset_x: int,
+        offset_y: int,
+    ) -> None:
+        shadow = QtWidgets.QGraphicsDropShadowEffect(widget)
+        shadow.setBlurRadius(blur_radius)
+        shadow.setOffset(offset_x, offset_y)
+        shadow.setColor(color)
+        widget.setGraphicsEffect(shadow)
+
+    def set_status_message(self, text: str, state: str = "idle") -> None:
+        self.statusLabel.setText(text)
+        self.statusFrame.setProperty("state", state)
+        self.statusFrame.style().unpolish(self.statusFrame)
+        self.statusFrame.style().polish(self.statusFrame)
+        self.statusLabel.style().unpolish(self.statusLabel)
+        self.statusLabel.style().polish(self.statusLabel)
+
+    def send_data_in_thread(self) -> None:
+        username = self.lineEdit.text().strip()
+        password = self.lineEdit_2.text()
+
+        if not username or not password:
+            self.set_status_message("Введите логин и пароль перед отправкой.", "error")
+            return
+
+        logger.info("Запуск отправки события авторизации")
         self.pushButton.setEnabled(False)
-        self.pushButton.setText("...")
-        self.statusLabel.setText("Отправка...")
-        
-        # Запускаем в отдельном потоке
-        thread = threading.Thread(target=self.send_data_thread)
-        thread.daemon = True
+        self.pushButton.setText("Отправка...")
+        self.set_status_message("Отправляю событие на сервер и жду ответ.", "pending")
+
+        thread = threading.Thread(target=self.send_data_thread, args=(username, password), daemon=True)
         thread.start()
-        
-        logger.debug("Поток для отправки данных запущен")
-    
-    def send_data_thread(self):
-        """Отправка данных в отдельном потоке"""
-        login_url = None
+
+    def send_data_thread(self, username: str, password: str) -> None:
+        login_url = f"{self.api_base}/api/auth/login"
+
         try:
-            username = self.lineEdit.text()
-            password = self.lineEdit_2.text()
-            
-            logger.info(f"Начинаю отправку данных на сервер")
-            logger.debug(f"Данные для отправки: username={username}, password={'*' * len(password)}")
-            
-            # Попробуем определить IP устройства: сначала публичный через ipify, иначе локальный outbound
-            ip_address = None
-            try:
-                resp = requests.get('https://api.ipify.org?format=json', timeout=2)
-                if resp.ok:
-                    ip_address = resp.json().get('ip')
-            except Exception:
-                ip_address = None
+            logger.info("Подготовка запроса к серверу")
+            ip_address = self.detect_ip_address()
 
-            if not ip_address:
-                try:
-                    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-                    s.connect(('8.8.8.8', 80))
-                    ip_address = s.getsockname()[0]
-                except Exception:
-                    ip_address = '127.0.0.1'
-                finally:
-                    try:
-                        s.close()
-                    except Exception:
-                        pass
-
-            # Создаем JSON данные с User-Agent и ip устройства
             json_data = {
                 "username": username,
                 "password": password,
                 "client_type": "desktop",
                 "user_agent": "PyQt-Auth-Client/1.0",
-                "ip_address": ip_address
+                "ip_address": ip_address,
             }
-            
-            logger.debug(f"JSON данные: {json_data}")
-            api_base = get_api_base()
-            login_url = f"{api_base}/api/auth/login"
-            logger.debug(f"URL: {login_url}")
-            
-            # Отправляем с заголовками
             headers = {
-                'User-Agent': 'PyQt-Auth-Client/1.0',
-                'Content-Type': 'application/json'
+                "User-Agent": "PyQt-Auth-Client/1.0",
+                "Content-Type": "application/json",
             }
-            
-            response = requests.post(
-                login_url,
-                json=json_data,
-                headers=headers,
-                timeout=3
+
+            response = requests.post(login_url, json=json_data, headers=headers, timeout=4)
+            logger.info("Ответ сервера получен: %s", response.status_code)
+            payload = response.json()
+            success = payload.get("success", False)
+            logger.debug("Ответ сервера: %s", payload)
+
+            QtCore.QMetaObject.invokeMethod(
+                self,
+                "update_ui_after_send",
+                QtCore.Qt.ConnectionType.QueuedConnection,
+                QtCore.Q_ARG(bool, success),
             )
-            
-            logger.info(f"Ответ получен. Статус код: {response.status_code}")
-            logger.debug(f"Заголовки ответа: {dict(response.headers)}")
-            logger.debug(f"Текст ответа: {response.text}")
-            
-            # Пытаемся распарсить JSON
-            try:
-                response_json = response.json()
-                logger.debug(f"Распарсенный JSON: {response_json}")
-                
-                success = response_json.get("success", False)
-                message = response_json.get("message", "Сообщение отсутствует")
-                
-                logger.info(f"Успешность авторизации: {success}")
-                logger.info(f"Сообщение от сервера: {message}")
-                
-                # Обновляем UI из главного потока
-                QtCore.QMetaObject.invokeMethod(
-                    self,
-                    "update_ui_after_send",
-                    QtCore.Qt.ConnectionType.QueuedConnection,
-                    QtCore.Q_ARG(bool, success)
-                )
-                
-            except ValueError as e:
-                logger.error(f"Ошибка парсинга JSON: {e}")
-                logger.error(f"Ответ не является JSON: {response.text}")
-                
-                QtCore.QMetaObject.invokeMethod(
-                    self,
-                    "update_ui_error",
-                    QtCore.Qt.ConnectionType.QueuedConnection,
-                    QtCore.Q_ARG(str, f"Некорректный ответ сервера: {response.text[:50]}")
-                )
-            
-        except requests.exceptions.ConnectionError as e:
-            logger.error(f"Ошибка подключения к серверу: {e}")
+        except ValueError:
+            logger.exception("Сервер вернул некорректный JSON")
             QtCore.QMetaObject.invokeMethod(
                 self,
                 "update_ui_error",
                 QtCore.Qt.ConnectionType.QueuedConnection,
-                QtCore.Q_ARG(str, f"Не удалось подключиться: {login_url or get_api_base()}")
+                QtCore.Q_ARG(str, "Сервер вернул некорректный ответ."),
             )
-            
-        except requests.exceptions.Timeout as e:
-            logger.error(f"Таймаут подключения: {e}")
+        except requests.exceptions.ConnectionError:
+            logger.exception("Не удалось подключиться к серверу")
             QtCore.QMetaObject.invokeMethod(
                 self,
                 "update_ui_error",
                 QtCore.Qt.ConnectionType.QueuedConnection,
-                QtCore.Q_ARG(str, "Сервер не отвечает (таймаут)")
+                QtCore.Q_ARG(str, f"Нет соединения с {login_url}."),
             )
-            
-        except requests.exceptions.RequestException as e:
-            logger.error(f"Ошибка запроса: {e}")
+        except requests.exceptions.Timeout:
+            logger.exception("Сервер не ответил вовремя")
             QtCore.QMetaObject.invokeMethod(
                 self,
                 "update_ui_error",
                 QtCore.Qt.ConnectionType.QueuedConnection,
-                QtCore.Q_ARG(str, f"Ошибка запроса: {str(e)[:50]}")
+                QtCore.Q_ARG(str, "Сервер не ответил вовремя."),
             )
-            
-        except Exception as e:
-            logger.error(f"Неожиданная ошибка: {e}", exc_info=True)
-            # Ошибка соединения
+        except requests.exceptions.RequestException as exc:
+            logger.exception("Ошибка сетевого запроса")
             QtCore.QMetaObject.invokeMethod(
                 self,
                 "update_ui_error",
                 QtCore.Qt.ConnectionType.QueuedConnection,
-                QtCore.Q_ARG(str, f"Ошибка: {str(e)[:50]}")
+                QtCore.Q_ARG(str, f"Ошибка сетевого запроса: {str(exc)[:80]}"),
             )
-    
+        except Exception as exc:
+            logger.exception("Неожиданная ошибка")
+            QtCore.QMetaObject.invokeMethod(
+                self,
+                "update_ui_error",
+                QtCore.Qt.ConnectionType.QueuedConnection,
+                QtCore.Q_ARG(str, f"Неожиданная ошибка: {str(exc)[:80]}"),
+            )
+
+    def detect_ip_address(self) -> str:
+        try:
+            response = requests.get("https://api.ipify.org?format=json", timeout=2)
+            if response.ok:
+                public_ip = response.json().get("ip")
+                if public_ip:
+                    return public_ip
+        except Exception:
+            logger.debug("Не удалось получить публичный IP через ipify", exc_info=True)
+
+        local_socket = None
+        try:
+            local_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            local_socket.connect(("8.8.8.8", 80))
+            return local_socket.getsockname()[0]
+        except Exception:
+            logger.debug("Не удалось определить outbound IP", exc_info=True)
+            return "127.0.0.1"
+        finally:
+            if local_socket is not None:
+                try:
+                    local_socket.close()
+                except Exception:
+                    pass
+
     @QtCore.pyqtSlot(bool)
-    def update_ui_after_send(self, success):
-        """Обновить UI после успешной отправки"""
-        logger.info(f"Обновление UI. Успех: {success}")
-        
+    def update_ui_after_send(self, success: bool) -> None:
+        logger.info("Обновление UI после отправки. Успех: %s", success)
+
         if success:
-            self.statusLabel.setText("✅ Авторизация успешна")
-            self.pushButton.setText("✅")
-            logger.info("Авторизация успешна - обновлено UI")
+            self.pushButton.setText("Отправлено")
+            self.set_status_message("Событие авторизации успешно зафиксировано.", "success")
         else:
-            self.statusLabel.setText("❌ Ошибка авторизации")
-            self.pushButton.setText("❌")
-            logger.warning("Авторизация не удалась - обновлено UI")
-        
-        # Восстанавливаем через 2 секунды
-        QtCore.QTimer.singleShot(2000, self.reset_ui)
-        logger.debug("Таймер для сброса UI установлен на 2 секунды")
-    
+            self.pushButton.setText("Повторить")
+            self.set_status_message("Сервер отклонил авторизацию. Проверьте учетные данные.", "error")
+
+        QtCore.QTimer.singleShot(2200, self.reset_ui)
+
     @QtCore.pyqtSlot(str)
-    def update_ui_error(self, error_msg):
-        """Обновить UI при ошибке"""
-        logger.error(f"Обновление UI с ошибкой: {error_msg}")
-        self.statusLabel.setText(f"❌ Ошибка: {error_msg[:30]}")
-        self.pushButton.setText("❌")
-        QtCore.QTimer.singleShot(2000, self.reset_ui)
-    
-    def reset_ui(self):
-        """Вернуть UI в исходное состояние"""
+    def update_ui_error(self, error_msg: str) -> None:
+        logger.error("Обновление UI с ошибкой: %s", error_msg)
+        self.pushButton.setText("Повторить")
+        self.set_status_message(error_msg, "error")
+        QtCore.QTimer.singleShot(2400, self.reset_ui)
+
+    def reset_ui(self) -> None:
         logger.info("Сброс UI в исходное состояние")
         self.pushButton.setEnabled(True)
-        self.pushButton.setText("Войти")
-        self.statusLabel.setText("Готов к отправке")
+        self.pushButton.setText("Войти в систему")
+        self.set_status_message("Клиент готов к отправке события.", "idle")
 
 
 if __name__ == "__main__":
-    # Добавляем обработку Ctrl+C для Poetry
     import signal
+
     signal.signal(signal.SIGINT, signal.SIG_DFL)
-    
-    logger.info("Запуск приложения PyQt")
-    
+    logger.info("Запуск desktop-клиента PyQt")
+
     app = QtWidgets.QApplication(sys.argv)
     window = SimpleAuthSender()
     window.show()
-    
-    logger.info("Окно приложения показано")
-    
-    # Запускаем с обработкой исключений
+
     try:
         exit_code = app.exec()
-        logger.info(f"Приложение завершено с кодом: {exit_code}")
+        logger.info("Приложение завершено с кодом: %s", exit_code)
         sys.exit(exit_code)
     except KeyboardInterrupt:
         logger.info("Приложение закрыто по Ctrl+C")
-    except Exception as e:
-        logger.error(f"Критическая ошибка приложения: {e}", exc_info=True)
-        print(f"Ошибка: {e}")
+    except Exception as exc:
+        logger.error("Критическая ошибка приложения: %s", exc, exc_info=True)
+        print(f"Ошибка: {exc}")
