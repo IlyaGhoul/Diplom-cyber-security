@@ -73,7 +73,7 @@ class SignalPreviewWidget(QtWidgets.QWidget):
     def paintEvent(self, event) -> None:
         painter = QtGui.QPainter(self)
         painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-        rect = self.rect().adjusted(6, 6, -6, -6)
+        rect = QtCore.QRectF(self.rect()).adjusted(6, 6, -6, -6)
 
         panel_gradient = QtGui.QLinearGradient(rect.topLeft(), rect.bottomRight())
         panel_gradient.setColorAt(0.0, QtGui.QColor(11, 22, 46, 240))
@@ -82,75 +82,80 @@ class SignalPreviewWidget(QtWidgets.QWidget):
         painter.setBrush(panel_gradient)
         painter.drawRoundedRect(rect, 30, 30)
 
-        center = QtCore.QPointF(rect.center().x() - 6, rect.center().y() - 8)
-        base_radius = min(rect.width(), rect.height()) * 0.28
+        center = QtCore.QPointF(rect.center().x() - 8, rect.center().y() - 2)
+        base_radius = min(rect.width(), rect.height()) * 0.26
 
-        sweep_rect = QtCore.QRectF(
-            center.x() - base_radius,
-            center.y() - base_radius,
-            base_radius * 2,
-            base_radius * 2,
-        )
-        painter.setPen(QtCore.Qt.PenStyle.NoPen)
-        painter.setBrush(QtGui.QColor(76, 219, 255, 34))
-        painter.drawPie(sweep_rect, int((self.phase - 18) * 16), int(36 * 16))
-
+        painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
         for index in range(4):
-            ring_radius = base_radius * (0.35 + index * 0.22)
-            ring_color = QtGui.QColor(118, 174, 255, 58 - index * 10)
-            painter.setPen(QtGui.QPen(ring_color, 1.3))
-            painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
-            painter.drawEllipse(center, ring_radius, ring_radius)
-
-        painter.setPen(QtGui.QPen(QtGui.QColor(118, 174, 255, 40), 1))
-        painter.drawLine(
-            QtCore.QPointF(center.x() - base_radius * 1.25, center.y()),
-            QtCore.QPointF(center.x() + base_radius * 1.25, center.y()),
-        )
-        painter.drawLine(
-            QtCore.QPointF(center.x(), center.y() - base_radius * 1.25),
-            QtCore.QPointF(center.x(), center.y() + base_radius * 1.25),
-        )
-
-        painter.setPen(QtGui.QPen(QtGui.QColor(0, 230, 176, 140), 2.2))
-        for orbit in (0.72, 0.88):
-            orbit_rect = QtCore.QRectF(
-                center.x() - base_radius * orbit,
-                center.y() - base_radius * orbit,
-                base_radius * orbit * 2,
-                base_radius * orbit * 2,
+            ring_radius = base_radius * (0.48 + index * 0.2)
+            ring_rect = QtCore.QRectF(
+                center.x() - ring_radius,
+                center.y() - ring_radius,
+                ring_radius * 2,
+                ring_radius * 2,
             )
-            painter.drawArc(orbit_rect, 16 * (self.phase + 15), 16 * 42)
+            painter.setPen(QtGui.QPen(QtGui.QColor(118, 174, 255, 60 - index * 10), 1.4))
+            painter.drawEllipse(ring_rect)
 
-        points = [
-            (0.46, 36, QtGui.QColor(77, 226, 177)),
-            (0.75, 112, QtGui.QColor(117, 206, 255)),
-            (0.62, 214, QtGui.QColor(255, 110, 136)),
-            (0.88, 292, QtGui.QColor(255, 196, 87)),
+        cross_pen = QtGui.QPen(QtGui.QColor(118, 174, 255, 42), 1)
+        painter.setPen(cross_pen)
+        painter.drawLine(
+            QtCore.QPointF(center.x() - base_radius * 1.1, center.y()),
+            QtCore.QPointF(center.x() + base_radius * 1.1, center.y()),
+        )
+        painter.drawLine(
+            QtCore.QPointF(center.x(), center.y() - base_radius * 1.1),
+            QtCore.QPointF(center.x(), center.y() + base_radius * 1.1),
+        )
+
+        pulse_points = [
+            (0.44, 30, QtGui.QColor(77, 226, 177)),
+            (0.66, 118, QtGui.QColor(117, 206, 255)),
+            (0.58, 218, QtGui.QColor(255, 110, 136)),
+            (0.82, 302, QtGui.QColor(255, 196, 87)),
         ]
-        for idx, (distance, angle, color) in enumerate(points):
-            radians = math.radians(angle + self.phase * (0.55 + idx * 0.06))
-            pulse = 1 + 0.18 * math.sin(math.radians(self.phase * 2 + idx * 65))
+        painter.setPen(QtCore.Qt.PenStyle.NoPen)
+        for idx, (distance, angle, color) in enumerate(pulse_points):
+            radians = math.radians(angle + self.phase * (0.7 + idx * 0.04))
+            pulse = 1.0 + 0.16 * math.sin(math.radians(self.phase * 2 + idx * 54))
             x = center.x() + math.cos(radians) * base_radius * distance
             y = center.y() + math.sin(radians) * base_radius * distance
+            glow_radius = 10.0 * pulse
+            dot_radius = 4.3 * pulse
 
             glow_color = QtGui.QColor(color)
-            glow_color.setAlpha(56)
+            glow_color.setAlpha(52)
             painter.setBrush(glow_color)
-            painter.setPen(QtCore.Qt.PenStyle.NoPen)
-            painter.drawEllipse(QtCore.QPointF(x, y), 12 * pulse, 12 * pulse)
+            painter.drawEllipse(
+                QtCore.QRectF(x - glow_radius, y - glow_radius, glow_radius * 2, glow_radius * 2)
+            )
 
             painter.setBrush(color)
-            painter.drawEllipse(QtCore.QPointF(x, y), 4.5 * pulse, 4.5 * pulse)
+            painter.drawEllipse(
+                QtCore.QRectF(x - dot_radius, y - dot_radius, dot_radius * 2, dot_radius * 2)
+            )
 
-        waveform = QtGui.QPainterPath()
-        waveform.moveTo(rect.left() + 24, rect.bottom() - 58)
-        for step in range(10):
-            x = rect.left() + 24 + step * ((rect.width() - 48) / 9)
-            y = rect.bottom() - 58 - math.sin(math.radians(step * 33 + self.phase * 1.8)) * 18
-            waveform.lineTo(x, y)
-        painter.setPen(QtGui.QPen(QtGui.QColor(84, 222, 255, 165), 2))
-        painter.drawPath(waveform)
+        line_pen = QtGui.QPen(QtGui.QColor(84, 222, 255, 168), 2)
+        painter.setPen(line_pen)
+        chart_left = rect.left() + 24
+        chart_bottom = rect.bottom() - 54
+        chart_width = rect.width() - 48
+        step_width = chart_width / 8
+        previous_point = None
+        for step in range(9):
+            x = chart_left + step * step_width
+            y = chart_bottom - math.sin(math.radians(step * 32 + self.phase * 1.6)) * 17
+            point = QtCore.QPointF(x, y)
+            if previous_point is not None:
+                painter.drawLine(previous_point, point)
+            previous_point = point
+
+        core_color = QtGui.QColor(84, 222, 255, 86)
+        painter.setBrush(core_color)
+        painter.setPen(QtCore.Qt.PenStyle.NoPen)
+        painter.drawEllipse(QtCore.QRectF(center.x() - 14, center.y() - 14, 28, 28))
+        painter.setBrush(QtGui.QColor(120, 233, 255, 220))
+        painter.drawEllipse(QtCore.QRectF(center.x() - 5, center.y() - 5, 10, 10))
 
         caption_font = QtGui.QFont("Segoe UI Semibold", 10)
         painter.setFont(caption_font)
