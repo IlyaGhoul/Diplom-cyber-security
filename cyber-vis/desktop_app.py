@@ -59,7 +59,7 @@ class SignalPreviewWidget(QtWidgets.QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.phase = 0
-        self.setMinimumHeight(300)
+        self.setMinimumHeight(272)
         self.setAttribute(QtCore.Qt.WidgetAttribute.WA_TranslucentBackground)
 
         self.animation_timer = QtCore.QTimer(self)
@@ -157,19 +157,9 @@ class SignalPreviewWidget(QtWidgets.QWidget):
         painter.setBrush(QtGui.QColor(120, 233, 255, 220))
         painter.drawEllipse(QtCore.QRectF(center.x() - 5, center.y() - 5, 10, 10))
 
-        caption_font = QtGui.QFont("Segoe UI Semibold", 10)
-        painter.setFont(caption_font)
-        painter.setPen(QtGui.QColor(155, 198, 255, 215))
-        painter.drawText(rect.adjusted(24, 22, -24, -24), "Живой контур потока")
-
-        meta_font = QtGui.QFont("Segoe UI", 10)
-        painter.setFont(meta_font)
-        painter.setPen(QtGui.QColor(185, 205, 234, 168))
-        painter.drawText(
-            QtCore.QRectF(rect.left() + 24, rect.bottom() - 42, rect.width() - 48, 22),
-            QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignVCenter,
-            "Клиент -> API -> База данных -> Мониторинг",
-        )
+        painter.setPen(QtGui.QPen(QtGui.QColor(155, 198, 255, 215), 1))
+        painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        painter.drawRoundedRect(rect.adjusted(18, 18, -18, -18), 26, 26)
 
 
 class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
@@ -219,7 +209,7 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
 
         art_layout = QtWidgets.QVBoxLayout(art_panel)
         art_layout.setContentsMargins(28, 28, 28, 28)
-        art_layout.setSpacing(18)
+        art_layout.setSpacing(20)
 
         art_badge = QtWidgets.QLabel("CYBER VIS / DESKTOP", art_panel)
         art_badge.setObjectName("artBadge")
@@ -227,18 +217,16 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
         art_title = QtWidgets.QLabel("Локальный клиент\nвизуализации входа", art_panel)
         art_title.setObjectName("artTitle")
 
-        art_text = QtWidgets.QLabel(
-            "Отправляет событие авторизации в Cyber Vis и поддерживает демонстрацию реального потока без лишних действий.",
-            art_panel,
-        )
-        art_text.setObjectName("artText")
-        art_text.setWordWrap(True)
-
         preview = SignalPreviewWidget(art_panel)
         preview.setObjectName("signalPreview")
+        preview.setSizePolicy(
+            QtWidgets.QSizePolicy.Policy.Expanding,
+            QtWidgets.QSizePolicy.Policy.Expanding,
+        )
 
         chip_row = QtWidgets.QHBoxLayout()
-        chip_row.setSpacing(10)
+        chip_row.setContentsMargins(0, 4, 0, 4)
+        chip_row.setSpacing(12)
         for title in ("HTTPS", "SQLite", "Realtime"):
             chip = QtWidgets.QLabel(title, art_panel)
             chip.setProperty("chip", True)
@@ -247,27 +235,20 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
 
         endpoint_frame = QtWidgets.QFrame(art_panel)
         endpoint_frame.setObjectName("endpointFrame")
+        endpoint_frame.setMinimumHeight(112)
         endpoint_layout = QtWidgets.QVBoxLayout(endpoint_frame)
-        endpoint_layout.setContentsMargins(18, 16, 18, 16)
-        endpoint_layout.setSpacing(6)
-
-        endpoint_caption = QtWidgets.QLabel("Текущий адрес API", endpoint_frame)
-        endpoint_caption.setObjectName("endpointCaption")
+        endpoint_layout.setContentsMargins(22, 18, 22, 18)
+        endpoint_layout.setSpacing(8)
 
         endpoint_value = QtWidgets.QLabel(self.api_base.replace("https://", "").replace("http://", ""), endpoint_frame)
         endpoint_value.setObjectName("endpointValue")
+        endpoint_value.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        endpoint_value.setWordWrap(True)
 
-        endpoint_hint = QtWidgets.QLabel("События сразу попадают в backend и становятся доступны в панели мониторинга.", endpoint_frame)
-        endpoint_hint.setObjectName("endpointHint")
-        endpoint_hint.setWordWrap(True)
-
-        endpoint_layout.addWidget(endpoint_caption)
         endpoint_layout.addWidget(endpoint_value)
-        endpoint_layout.addWidget(endpoint_hint)
 
         art_layout.addWidget(art_badge)
         art_layout.addWidget(art_title)
-        art_layout.addWidget(art_text)
         art_layout.addWidget(preview, 1)
         art_layout.addLayout(chip_row)
         art_layout.addWidget(endpoint_frame)
@@ -396,14 +377,15 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
                 font-weight: 700;
                 line-height: 1.12;
             }
-            QLabel#artText, QLabel#formSubtitle, QLabel#credentialsNote, QLabel#endpointHint {
+            QLabel#formSubtitle, QLabel#credentialsNote {
                 color: rgba(214, 228, 248, 0.82);
                 font-size: 14px;
                 line-height: 1.45;
             }
             QLabel[chip="true"] {
-                padding: 10px 14px;
-                border-radius: 16px;
+                min-height: 36px;
+                padding: 8px 14px;
+                border-radius: 18px;
                 background: rgba(255, 255, 255, 0.06);
                 border: 1px solid rgba(133, 179, 255, 0.18);
                 color: #d7ebff;
@@ -415,15 +397,9 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
                 background: rgba(255, 255, 255, 0.04);
                 border: 1px solid rgba(133, 179, 255, 0.14);
             }
-            QLabel#endpointCaption {
-                color: #8bc8ff;
-                font-size: 11px;
-                font-weight: 700;
-                letter-spacing: 1.4px;
-            }
             QLabel#endpointValue {
                 color: #f3f8ff;
-                font-size: 22px;
+                font-size: 20px;
                 font-weight: 700;
             }
             QLabel#formTitle {
