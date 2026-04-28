@@ -224,15 +224,6 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
             QtWidgets.QSizePolicy.Policy.Expanding,
         )
 
-        chip_row = QtWidgets.QHBoxLayout()
-        chip_row.setContentsMargins(0, 4, 0, 4)
-        chip_row.setSpacing(12)
-        for title in ("HTTPS", "SQLite", "Realtime"):
-            chip = QtWidgets.QLabel(title, art_panel)
-            chip.setProperty("chip", True)
-            chip.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
-            chip_row.addWidget(chip)
-
         endpoint_frame = QtWidgets.QFrame(art_panel)
         endpoint_frame.setObjectName("endpointFrame")
         endpoint_frame.setMinimumHeight(112)
@@ -250,7 +241,6 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
         art_layout.addWidget(art_badge)
         art_layout.addWidget(art_title)
         art_layout.addWidget(preview, 1)
-        art_layout.addLayout(chip_row)
         art_layout.addWidget(endpoint_frame)
 
         auth_layout = QtWidgets.QVBoxLayout(auth_panel)
@@ -381,16 +371,6 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
                 color: rgba(214, 228, 248, 0.82);
                 font-size: 14px;
                 line-height: 1.45;
-            }
-            QLabel[chip="true"] {
-                min-height: 36px;
-                padding: 8px 14px;
-                border-radius: 18px;
-                background: rgba(255, 255, 255, 0.06);
-                border: 1px solid rgba(133, 179, 255, 0.18);
-                color: #d7ebff;
-                font-size: 12px;
-                font-weight: 600;
             }
             QFrame#endpointFrame {
                 border-radius: 24px;
