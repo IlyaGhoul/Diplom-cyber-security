@@ -41,10 +41,16 @@ def get_api_base() -> str:
 
 configure_environment()
 
+LOG_HANDLER = (
+    logging.StreamHandler(sys.stdout)
+    if sys.stdout is not None
+    else logging.NullHandler()
+)
+
 logging.basicConfig(
     level=logging.DEBUG,
     format="%(asctime)s - %(levelname)s - %(message)s",
-    handlers=[logging.StreamHandler(sys.stdout)],
+    handlers=[LOG_HANDLER],
 )
 logger = logging.getLogger(__name__)
 
