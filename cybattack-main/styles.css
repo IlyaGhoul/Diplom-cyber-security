@@ -855,7 +855,7 @@ select {
 .overview-impact-grid,
 .overview-route-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 24px;
 }
 
@@ -1076,6 +1076,22 @@ select {
     border-radius: 24px;
     background: linear-gradient(180deg, rgba(15, 23, 42, 0.94), rgba(15, 23, 42, 0.72));
     border: 1px solid rgba(148, 163, 184, 0.14);
+    transform-origin: center center;
+    transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    will-change: transform;
+}
+
+.overview-flow-node:hover {
+    border-color: rgba(56, 189, 248, 0.28);
+    box-shadow: 0 24px 54px rgba(2, 6, 23, 0.24);
+}
+
+.overview-flow-node:nth-child(odd):hover {
+    transform: translateY(-6px) rotate(-2deg);
+}
+
+.overview-flow-node:nth-child(even):hover {
+    transform: translateY(-6px) rotate(2deg);
 }
 
 .overview-flow-index {

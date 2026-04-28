@@ -9,7 +9,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link rel="icon" href="favicon.svg" type="image/svg+xml">
     <title>Cyber Vis — Обзор системы</title>
-    <link rel="stylesheet" href="styles.css?v=20260426-livefix">
+    <link rel="stylesheet" href="styles.css?v=20260428-navfix">
 </head>
 <body>
     <div class="page-shell summary-layout page-overview overview-cinematic">
@@ -17,7 +17,6 @@
             <a class="site-nav-link active" href="index.html">Обзор системы</a>
             <a class="site-nav-link" href="monitor.html">Оперативная панель</a>
             <a class="site-nav-link" href="analytics.html">Аналитика</a>
-            <a class="site-nav-link" href="map.html">Карта атак</a>
         </nav>
 
         <section class="overview-stage surface">
@@ -34,7 +33,6 @@
                 <div class="overview-tag-strip" aria-label="Технологические акценты">
                     <span class="overview-tag">WebSocket</span>
                     <span class="overview-tag">SQLite</span>
-                    <span class="overview-tag">Карта атак</span>
                     <span class="overview-tag">Живой поток</span>
                 </div>
             </article>
@@ -126,15 +124,6 @@
                     </div>
                 </article>
 
-                <article class="overview-impact-card" data-tone="warning">
-                    <span class="overview-impact-kicker">География</span>
-                    <h3>Карта атак</h3>
-                    <p>География точек активности и всплесков.</p>
-                    <div class="overview-orbit-dots" aria-hidden="true">
-                        <span></span><span></span><span></span><span></span>
-                    </div>
-                </article>
-
                 <article class="overview-impact-card" data-tone="danger">
                     <span class="overview-impact-kicker">Аналитика</span>
                     <h3>Аналитика</h3>
@@ -206,20 +195,6 @@
                     <span class="overview-route-action">Открыть</span>
                 </a>
 
-                <a class="overview-route-card route-map" href="map.html">
-                    <span class="overview-route-label">Геослой</span>
-                    <h3>Карта атак</h3>
-                    <p>Открыть географию активности</p>
-                    <div class="overview-route-preview preview-map" aria-hidden="true">
-                        <span class="preview-map-grid"></span>
-                        <span class="preview-map-dot dot-1"></span>
-                        <span class="preview-map-dot dot-2"></span>
-                        <span class="preview-map-dot dot-3"></span>
-                        <span class="preview-map-arc arc-1"></span>
-                        <span class="preview-map-arc arc-2"></span>
-                    </div>
-                    <span class="overview-route-action">Перейти</span>
-                </a>
             </div>
         </section>
 
