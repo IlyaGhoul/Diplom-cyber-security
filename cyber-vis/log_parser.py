@@ -33,11 +33,29 @@ WINDOWS_EVENT_RE = re.compile(
     r"(?P<message>.+)$"
 )
 
+ACCESS_LOG_RE = re.compile(
+    r"^(?P<ip>\S+)\s+\S+\s+(?P<username>\S+)\s+"
+    r"\[(?P<timestamp>[^\]]+)\]\s+"
+    r"\"(?P<method>[A-Z]+)\s+(?P<path>\S+)(?:\s+(?P<protocol>HTTP/\d(?:\.\d)?))?\"\s+"
+    r"(?P<status>\d{3})\s+(?P<size>\S+)"
+    r"(?:\s+\"(?P<referer>[^\"]*)\"\s+\"(?P<user_agent>[^\"]*)\")?$"
+)
+
 
 def _parse_syslog_timestamp(month: str, day: str, clock: str) -> str:
     current_year = datetime.now().year
     parsed = datetime.strptime(f"{current_year} {month} {day} {clock}", "%Y %b %d %H:%M:%S")
     return parsed.isoformat()
+
+
+def _parse_access_log_timestamp(value: str) -> str:
+    normalized = (value or "").strip()
+    for pattern in ("%d/%b/%Y:%H:%M:%S %z", "%d/%b/%Y:%H:%M:%S"):
+        try:
+            return datetime.strptime(normalized, pattern).isoformat()
+        except ValueError:
+            continue
+    return datetime.now().isoformat()
 
 
 def _extract_value(message: str, patterns: list[re.Pattern[str]]) -> str | None:
@@ -88,6 +106,8 @@ def _parse_json_log(raw_message: str, log_source: str | None, source_host: str |
         "source_host": source_host or payload.get("source_host") or payload.get("host") or payload.get("hostname"),
         "service_name": payload.get("service_name") or payload.get("service"),
         "event_category": payload.get("event_category") or "authentication",
+        "attack_type": payload.get("attack_type") or payload.get("event_type"),
+        "threat_level": payload.get("threat_level") or payload.get("severity"),
         "event_id": str(payload.get("event_id") or payload.get("id") or "") or None,
         "raw_message": raw_message,
         "metadata": payload,
@@ -221,6 +241,47 @@ def parse_security_event(raw_message: str, log_source: str | None = None, source
             "event_id": event_id,
             "raw_message": raw_message,
             "metadata": {"parser": "windows_security_line"},
+        }
+
+    access_log = ACCESS_LOG_RE.match(raw_message)
+    if access_log:
+        raw_username = access_log.group("username")
+        username = raw_username if raw_username and raw_username != "-" else "anonymous"
+        request_path = access_log.group("path")
+        status_code = int(access_log.group("status"))
+        method = access_log.group("method")
+        protocol = access_log.group("protocol") or "HTTP/1.1"
+        referer = access_log.group("referer") or None
+        request_user_agent = access_log.group("user_agent") or None
+
+        return {
+            "username": username,
+            "ip_address": access_log.group("ip"),
+            "success": status_code < 400,
+            "reason": f"HTTP {method} {request_path} -> {status_code}",
+            "attempt_time": _parse_access_log_timestamp(access_log.group("timestamp")),
+            "log_source": log_source or "web_access",
+            "source_host": source_host,
+            "service_name": "web_access",
+            "event_category": "web_security",
+            "attack_type": None,
+            "threat_level": None,
+            "event_id": None,
+            "request_path": request_path,
+            "http_method": method,
+            "http_status": status_code,
+            "user_agent": request_user_agent,
+            "raw_message": raw_message,
+            "metadata": {
+                "parser": "web_access_log",
+                "protocol": protocol,
+                "bytes_sent": access_log.group("size"),
+                "referer": referer,
+                "http_method": method,
+                "http_status": status_code,
+                "request_path": request_path,
+                "user_agent": request_user_agent,
+            },
         }
 
     return None

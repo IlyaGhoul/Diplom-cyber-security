@@ -94,6 +94,7 @@
     const logSourceLabels = {
         api_login: "API авторизации",
         demo_security: "Демо-журнал безопасности",
+        demo_web: "Демо web-журнал",
         manual_test: "Ручной тест",
         log_ingest: "Импорт журнала",
         windows_security: "Журнал Windows Security",
@@ -107,6 +108,10 @@
         brute_force: "Перебор паролей",
         password_spraying: "Распыление паролей",
         account_enumeration: "Перебор пользователей",
+        path_scanning: "Сканирование путей",
+        suspicious_404_burst: "Всплеск 404",
+        high_request_rate: "Всплеск запросов",
+        service_probe: "Проверка сервисов",
     };
 
     const severityLabels = {
@@ -116,6 +121,12 @@
         low: "Низкий",
         unknown: "Неизвестно",
     };
+
+    logSourceLabels.nginx_access = "Журнал Nginx access";
+    logSourceLabels.apache_access = "Журнал Apache access";
+    logSourceLabels.web_access = "Веб access log";
+    attackTypeLabels.web_request = "Веб-запрос";
+    attackTypeLabels.account_targeting = "Атака на учетную запись";
 
     const byId = (id) => document.getElementById(id);
 

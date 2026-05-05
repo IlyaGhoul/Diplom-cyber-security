@@ -20,7 +20,15 @@ ATTACK_TYPE_LABELS = {
     "password_spraying": "Распыление паролей",
     "account_enumeration": "Перебор пользователей",
     "suspicious_success": "Подозрительный успешный вход",
+    "path_scanning": "Сканирование путей",
+    "suspicious_404_burst": "Всплеск 404",
+    "high_request_rate": "Всплеск запросов",
+    "service_probe": "Проверка сервисов",
 }
+
+
+ATTACK_TYPE_LABELS["web_request"] = "Веб-запрос"
+ATTACK_TYPE_LABELS["account_targeting"] = "Атака на учетную запись"
 
 
 class LoginDatabase:
@@ -193,19 +201,116 @@ class LoginDatabase:
             conn.commit()
             return cursor.lastrowid
 
-    def get_recent_attempts(self, limit=100):
+    def _build_attempt_filters(
+        self,
+        username=None,
+        ip_address=None,
+        attack_type=None,
+        threat_level=None,
+        minutes=None,
+        event_category=None,
+    ):
+        clauses = []
+        values = []
+
+        normalized_username = (username or "").strip()
+        if normalized_username:
+            clauses.append("LOWER(COALESCE(username, '')) LIKE ?")
+            values.append(f"%{normalized_username.lower()}%")
+
+        normalized_ip = (ip_address or "").strip()
+        if normalized_ip:
+            clauses.append("LOWER(COALESCE(ip_address, '')) LIKE ?")
+            values.append(f"%{normalized_ip.lower()}%")
+
+        normalized_attack_type = (attack_type or "").strip()
+        if normalized_attack_type:
+            clauses.append("COALESCE(attack_type, '') = ?")
+            values.append(normalized_attack_type)
+
+        normalized_threat_level = (threat_level or "").strip()
+        if normalized_threat_level:
+            clauses.append("LOWER(COALESCE(threat_level, '')) = ?")
+            values.append(normalized_threat_level.lower())
+
+        normalized_event_category = (event_category or "").strip()
+        if normalized_event_category:
+            clauses.append("LOWER(COALESCE(event_category, '')) = ?")
+            values.append(normalized_event_category.lower())
+
+        if minutes is not None:
+            try:
+                safe_minutes = max(1, int(minutes))
+            except (TypeError, ValueError):
+                safe_minutes = None
+
+            if safe_minutes is not None:
+                threshold = (datetime.now() - timedelta(minutes=safe_minutes)).isoformat()
+                clauses.append("attempt_time >= ?")
+                values.append(threshold)
+
+        where_sql = f" WHERE {' AND '.join(clauses)}" if clauses else ""
+        return where_sql, values
+
+    def get_recent_attempts(
+        self,
+        limit=100,
+        offset=0,
+        username=None,
+        ip_address=None,
+        attack_type=None,
+        threat_level=None,
+        minutes=None,
+        event_category=None,
+    ):
+        where_sql, values = self._build_attempt_filters(
+            username=username,
+            ip_address=ip_address,
+            attack_type=attack_type,
+            threat_level=threat_level,
+            minutes=minutes,
+            event_category=event_category,
+        )
         with self._connect() as conn:
             cursor = conn.cursor()
             cursor.execute(
-                """
+                f"""
                 SELECT *
                 FROM login_attempts
+                {where_sql}
                 ORDER BY attempt_time DESC
                 LIMIT ?
+                OFFSET ?
                 """,
-                (limit,),
+                (*values, limit, offset),
             )
             return [dict(row) for row in cursor.fetchall()]
+
+    def get_attempts_count(
+        self,
+        username=None,
+        ip_address=None,
+        attack_type=None,
+        threat_level=None,
+        minutes=None,
+        event_category=None,
+    ):
+        where_sql, values = self._build_attempt_filters(
+            username=username,
+            ip_address=ip_address,
+            attack_type=attack_type,
+            threat_level=threat_level,
+            minutes=minutes,
+            event_category=event_category,
+        )
+        with self._connect() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                f"SELECT COUNT(*) FROM login_attempts{where_sql}",
+                values,
+            )
+            row = cursor.fetchone()
+            return row[0] if row else 0
 
     def get_geo_attempts(self, limit=200):
         with self._connect() as conn:
@@ -328,11 +433,18 @@ class LoginDatabase:
             result = cursor.fetchone()
             return result[0] if result else 0
 
-    def get_stats(self):
+    def get_stats(self, event_category: str | None = None):
+        normalized_event_category = (event_category or "").strip().lower()
+        where_sql = ""
+        values: list[object] = []
+        if normalized_event_category:
+            where_sql = " WHERE LOWER(COALESCE(event_category, '')) = ?"
+            values.append(normalized_event_category)
+
         with self._connect() as conn:
             cursor = conn.cursor()
             cursor.execute(
-                """
+                f"""
                 SELECT
                     COUNT(*) AS total_attempts,
                     SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) AS successful,
@@ -343,34 +455,42 @@ class LoginDatabase:
                     SUM(CASE WHEN threat_level IN ('high', 'critical') THEN 1 ELSE 0 END) AS high_severity,
                     COUNT(DISTINCT CASE WHEN success = 0 THEN ip_address END) AS hostile_ips
                 FROM login_attempts
-                """
+                {where_sql}
+                """,
+                values,
             )
             row = cursor.fetchone()
 
+            last_hour_where = f"{where_sql}{' AND' if where_sql else ' WHERE'} datetime(attempt_time) > datetime('now', '-1 hour')"
             cursor.execute(
-                """
+                f"""
                 SELECT COUNT(*)
                 FROM login_attempts
-                WHERE datetime(attempt_time) > datetime('now', '-1 hour')
-                """
+                {last_hour_where}
+                """,
+                values,
             )
             last_hour = cursor.fetchone()[0]
 
+            last_30_where = f"{where_sql}{' AND' if where_sql else ' WHERE'} datetime(attempt_time) > datetime('now', '-30 minutes')"
             cursor.execute(
-                """
+                f"""
                 SELECT COUNT(*)
                 FROM login_attempts
-                WHERE datetime(attempt_time) > datetime('now', '-30 minutes')
-                """
+                {last_30_where}
+                """,
+                values,
             )
             last_30_min = cursor.fetchone()[0]
 
+            last_10_where = f"{where_sql}{' AND' if where_sql else ' WHERE'} datetime(attempt_time) > datetime('now', '-10 minutes')"
             cursor.execute(
-                """
+                f"""
                 SELECT COUNT(*)
                 FROM login_attempts
-                WHERE datetime(attempt_time) > datetime('now', '-10 minutes')
-                """
+                {last_10_where}
+                """,
+                values,
             )
             last_10_min = cursor.fetchone()[0]
 
@@ -389,16 +509,25 @@ class LoginDatabase:
                 "timestamp": datetime.now().isoformat(),
             }
 
-    def get_attack_type_breakdown(self):
+    def get_attack_type_breakdown(self, event_category: str | None = None):
+        normalized_event_category = (event_category or "").strip().lower()
+        where_sql = ""
+        values: list[object] = []
+        if normalized_event_category:
+            where_sql = " WHERE LOWER(COALESCE(event_category, '')) = ?"
+            values.append(normalized_event_category)
+
         with self._connect() as conn:
             cursor = conn.cursor()
             cursor.execute(
-                """
+                f"""
                 SELECT COALESCE(attack_type, 'unknown') AS attack_type, COUNT(*) AS total
                 FROM login_attempts
+                {where_sql}
                 GROUP BY COALESCE(attack_type, 'unknown')
                 ORDER BY total DESC
-                """
+                """,
+                values,
             )
             rows = cursor.fetchall()
             return [
@@ -410,13 +539,21 @@ class LoginDatabase:
                 for attack_type, total in rows
             ]
 
-    def get_severity_breakdown(self):
+    def get_severity_breakdown(self, event_category: str | None = None):
+        normalized_event_category = (event_category or "").strip().lower()
+        where_sql = ""
+        values: list[object] = []
+        if normalized_event_category:
+            where_sql = " WHERE LOWER(COALESCE(event_category, '')) = ?"
+            values.append(normalized_event_category)
+
         with self._connect() as conn:
             cursor = conn.cursor()
             cursor.execute(
-                """
+                f"""
                 SELECT COALESCE(threat_level, 'unknown') AS threat_level, COUNT(*) AS total
                 FROM login_attempts
+                {where_sql}
                 GROUP BY COALESCE(threat_level, 'unknown')
                 ORDER BY
                     CASE COALESCE(threat_level, 'unknown')
@@ -427,25 +564,34 @@ class LoginDatabase:
                         ELSE 5
                     END,
                     total DESC
-                """
+                """,
+                values,
             )
             return [
                 {"key": threat_level, "count": total}
                 for threat_level, total in cursor.fetchall()
             ]
 
-    def get_log_source_breakdown(self, limit: int = 10):
+    def get_log_source_breakdown(self, limit: int = 10, event_category: str | None = None):
+        normalized_event_category = (event_category or "").strip().lower()
+        where_sql = ""
+        values: list[object] = []
+        if normalized_event_category:
+            where_sql = " WHERE LOWER(COALESCE(event_category, '')) = ?"
+            values.append(normalized_event_category)
+
         with self._connect() as conn:
             cursor = conn.cursor()
             cursor.execute(
-                """
+                f"""
                 SELECT COALESCE(NULLIF(TRIM(log_source), ''), 'api_login') AS log_source, COUNT(*) AS total
                 FROM login_attempts
+                {where_sql}
                 GROUP BY COALESCE(NULLIF(TRIM(log_source), ''), 'api_login')
                 ORDER BY total DESC, log_source ASC
                 LIMIT ?
                 """,
-                (limit,),
+                (*values, limit),
             )
             return [
                 {"source": log_source, "count": total}
@@ -495,6 +641,66 @@ class LoginDatabase:
                 LIMIT ?
                 """,
                 (limit,),
+            )
+            return [dict(row) for row in cursor.fetchall()]
+
+    def get_top_attacker_ips(self, limit: int = 10, event_category: str | None = None):
+        where_clauses = ["COALESCE(TRIM(ip_address), '') <> ''"]
+        values: list[object] = []
+        normalized_event_category = (event_category or "").strip().lower()
+        if normalized_event_category:
+            where_clauses.append("LOWER(COALESCE(event_category, '')) = ?")
+            values.append(normalized_event_category)
+
+        with self._connect() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                f"""
+                SELECT
+                    ip_address,
+                    COALESCE(country, 'Неизвестно') AS country,
+                    city,
+                    COUNT(*) AS total_events,
+                    SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END) AS failed_events,
+                    COUNT(DISTINCT CASE WHEN TRIM(COALESCE(username, '')) <> '' THEN username END) AS targeted_accounts,
+                    SUM(CASE WHEN threat_level IN ('high', 'critical') THEN 1 ELSE 0 END) AS high_severity_events,
+                    MAX(attempt_time) AS last_seen
+                FROM login_attempts
+                WHERE {" AND ".join(where_clauses)}
+                GROUP BY ip_address, country, city
+                ORDER BY failed_events DESC, high_severity_events DESC, total_events DESC, last_seen DESC
+                LIMIT ?
+                """,
+                (*values, limit),
+            )
+            return [dict(row) for row in cursor.fetchall()]
+
+    def get_top_targeted_accounts(self, limit: int = 10, event_category: str | None = None):
+        where_clauses = ["COALESCE(TRIM(username), '') <> ''"]
+        values: list[object] = []
+        normalized_event_category = (event_category or "").strip().lower()
+        if normalized_event_category:
+            where_clauses.append("LOWER(COALESCE(event_category, '')) = ?")
+            values.append(normalized_event_category)
+
+        with self._connect() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                f"""
+                SELECT
+                    username,
+                    COUNT(*) AS total_events,
+                    SUM(CASE WHEN success = 0 THEN 1 ELSE 0 END) AS failed_events,
+                    SUM(CASE WHEN success = 1 THEN 1 ELSE 0 END) AS successful_events,
+                    COUNT(DISTINCT CASE WHEN TRIM(COALESCE(ip_address, '')) <> '' THEN ip_address END) AS source_ips,
+                    MAX(attempt_time) AS last_seen
+                FROM login_attempts
+                WHERE {" AND ".join(where_clauses)}
+                GROUP BY username
+                ORDER BY failed_events DESC, total_events DESC, last_seen DESC
+                LIMIT ?
+                """,
+                (*values, limit),
             )
             return [dict(row) for row in cursor.fetchall()]
 
@@ -557,6 +763,85 @@ class LoginDatabase:
                 "unknown_user_failures": row[3] or 0,
             }
 
+    def get_account_failure_context(self, username: str, minutes: int = 15):
+        normalized_username = (username or "").strip()
+        if not normalized_username:
+            return {
+                "total_failures": 0,
+                "unique_ips": 0,
+                "ip_addresses": [],
+            }
+
+        time_threshold_iso = (datetime.now() - timedelta(minutes=minutes)).isoformat()
+
+        with self._connect() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT
+                    COUNT(*) AS total_failures,
+                    COUNT(DISTINCT CASE WHEN TRIM(COALESCE(ip_address, '')) <> '' THEN ip_address END) AS unique_ips,
+                    GROUP_CONCAT(DISTINCT CASE WHEN TRIM(COALESCE(ip_address, '')) <> '' THEN ip_address END) AS ip_addresses_csv
+                FROM login_attempts
+                WHERE
+                    LOWER(COALESCE(username, '')) = LOWER(?)
+                    AND success = 0
+                    AND attempt_time >= ?
+                """,
+                (normalized_username, time_threshold_iso),
+            )
+            row = cursor.fetchone()
+            ip_addresses = []
+            if row and row[2]:
+                ip_addresses = [ip for ip in row[2].split(",") if ip]
+            return {
+                "total_failures": row[0] or 0,
+                "unique_ips": row[1] or 0,
+                "ip_addresses": ip_addresses,
+            }
+
+    def get_security_event_count(
+        self,
+        ip_address: str,
+        minutes: int = 15,
+        attack_type: str | None = None,
+        event_category: str | None = None,
+    ) -> int:
+        if not ip_address:
+            return 0
+
+        time_threshold_iso = (datetime.now() - timedelta(minutes=minutes)).isoformat()
+        clauses = [
+            "ip_address = ?",
+            "attempt_time >= ?",
+        ]
+        values: list[object] = [ip_address, time_threshold_iso]
+
+        normalized_attack_type = (attack_type or "").strip()
+        if normalized_attack_type:
+            clauses.append("COALESCE(attack_type, '') = ?")
+            values.append(normalized_attack_type)
+
+        normalized_event_category = (event_category or "").strip().lower()
+        if normalized_event_category:
+            clauses.append("LOWER(COALESCE(event_category, '')) = ?")
+            values.append(normalized_event_category)
+
+        where_sql = " AND ".join(clauses)
+
+        with self._connect() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                f"""
+                SELECT COUNT(*)
+                FROM login_attempts
+                WHERE {where_sql}
+                """,
+                values,
+            )
+            result = cursor.fetchone()
+            return result[0] if result else 0
+
     def add_ip_block(self, ip_address: str, reason: str, duration_minutes: int = None, is_permanent: bool = False) -> bool:
         blocked_until = None
         if not is_permanent and duration_minutes:
@@ -576,6 +861,24 @@ class LoginDatabase:
                 return True
             except sqlite3.DatabaseError:
                 return False
+
+    def _attach_block_runtime_fields(self, row_dict: dict) -> dict:
+        item = dict(row_dict)
+        if item.get("is_permanent"):
+            item["seconds_remaining"] = None
+            return item
+
+        blocked_until = item.get("blocked_until")
+        if blocked_until:
+            try:
+                blocked_until_dt = datetime.fromisoformat(blocked_until)
+                item["seconds_remaining"] = max(0, int((blocked_until_dt - datetime.now()).total_seconds()))
+            except ValueError:
+                item["seconds_remaining"] = None
+        else:
+            item["seconds_remaining"] = None
+
+        return item
 
     def is_ip_blocked(self, ip_address: str) -> tuple[bool, str | None]:
         with self._connect() as conn:
@@ -623,7 +926,21 @@ class LoginDatabase:
             conn.commit()
 
             cursor.execute("SELECT * FROM ip_blocks ORDER BY created_at DESC")
-            return [dict(row) for row in cursor.fetchall()]
+            return [self._attach_block_runtime_fields(dict(row)) for row in cursor.fetchall()]
+
+    def get_blocked_ip(self, ip_address: str):
+        with self._connect() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT *
+                FROM ip_blocks
+                WHERE ip_address = ?
+                """,
+                (ip_address,),
+            )
+            row = cursor.fetchone()
+            return self._attach_block_runtime_fields(dict(row)) if row else None
 
 
 db = LoginDatabase()

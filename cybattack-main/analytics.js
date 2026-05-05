@@ -2,9 +2,22 @@
     const apiBase = typeof window.CYBER_VIS_API_BASE !== "undefined"
         ? window.CYBER_VIS_API_BASE.replace(/\/$/, "")
         : `${location.protocol}//${location.host}`;
+    const wsUrl = typeof window.CYBER_VIS_WS_URL !== "undefined"
+        ? window.CYBER_VIS_WS_URL
+        : (location.protocol === "https:"
+            ? `wss://${location.host}/ws/monitor`
+            : `ws://${location.host}/ws/monitor`);
 
     const numberFormat = new Intl.NumberFormat("ru-RU");
     const charts = new Map();
+    const maxRealtimeAttempts = 180;
+
+    let ws = null;
+    let reconnectTimer = null;
+    let isSocketConnected = false;
+    let latestStats = {};
+    let latestAttempts = [];
+    let latestBlockedIps = [];
 
     const byId = (id) => document.getElementById(id);
 
@@ -103,6 +116,7 @@
         const labels = {
             api_login: "API авторизации",
             demo_security: "Демо-журнал",
+            demo_web: "Демо web-журнал",
             manual_test: "Ручной тест",
             log_ingest: "Импорт журнала",
             windows_security: "Windows Security",
@@ -173,6 +187,55 @@
             .filter(Boolean)
             .sort((left, right) => right.getTime() - left.getTime());
         return parsed[0] || null;
+    };
+
+    const getAttemptKey = (attempt) => {
+        if (attempt?.id !== undefined && attempt?.id !== null) {
+            return `id:${attempt.id}`;
+        }
+
+        return [
+            attempt?.event_id || "",
+            attempt?.attempt_time || attempt?.timestamp || attempt?.created_at || "",
+            attempt?.ip_address || "",
+            attempt?.username || "",
+            attempt?.log_source || "",
+            attempt?.reason || "",
+        ].join("|");
+    };
+
+    const normalizeAttempts = (attempts, limit = maxRealtimeAttempts) => {
+        const unique = new Map();
+
+        (Array.isArray(attempts) ? attempts : []).forEach((attempt) => {
+            if (!attempt) {
+                return;
+            }
+
+            const key = getAttemptKey(attempt);
+            if (!unique.has(key)) {
+                unique.set(key, attempt);
+            }
+        });
+
+        return [...unique.values()]
+            .sort((left, right) => {
+                const leftDate = parseAttemptDate(left);
+                const rightDate = parseAttemptDate(right);
+                return (rightDate?.getTime() || 0) - (leftDate?.getTime() || 0);
+            })
+            .slice(0, limit);
+    };
+
+    const mergeAttempt = (attempt) => {
+        const attemptKey = getAttemptKey(attempt);
+        const alreadyExists = latestAttempts.some((item) => getAttemptKey(item) === attemptKey);
+        if (alreadyExists) {
+            return false;
+        }
+
+        latestAttempts = normalizeAttempts([attempt, ...latestAttempts]);
+        return true;
     };
 
     const buildTimeline = (attempts) => {
@@ -536,6 +599,7 @@
                         backgroundColor: "rgba(56, 189, 248, 0.78)",
                         borderRadius: 10,
                         borderSkipped: false,
+                        order: 2,
                     },
                     {
                         label: "Высокий риск",
@@ -543,9 +607,15 @@
                         type: "line",
                         borderColor: getCssValue("--danger", "#ef4444"),
                         backgroundColor: "transparent",
-                        borderWidth: 2,
+                        borderWidth: 3,
                         tension: 0.35,
-                        pointRadius: 3,
+                        pointRadius: 4,
+                        pointHoverRadius: 5,
+                        pointBackgroundColor: getCssValue("--danger", "#ef4444"),
+                        pointBorderColor: "#f8fbff",
+                        pointBorderWidth: 1.5,
+                        fill: false,
+                        order: 1,
                     },
                 ],
             },
@@ -769,22 +839,29 @@
         });
     };
 
-    const fillFallback = () => {
-        setText("analyticsStatusCopy", "Backend недоступен");
-    };
-
-    const loadAnalytics = async () => {
-        const [stats, attempts, blockedIps] = await Promise.all([
-            fetchPayload("/api/stats", {}),
-            fetchPayload("/api/attempts?limit=120", []),
-            fetchPayload("/api/blocked-ips", []),
-        ]);
-
-        if (!Array.isArray(attempts) || attempts.length === 0) {
-            fillFallback();
+    const updateAnalyticsStatus = (latestAttempt) => {
+        if (isSocketConnected) {
+            setText(
+                "analyticsStatusCopy",
+                latestAttempt
+                    ? `Поток онлайн • ${formatDateTime(latestAttempt)}`
+                    : "Поток онлайн • ожидание событий"
+            );
             return;
         }
 
+        setText(
+            "analyticsStatusCopy",
+            latestAttempt
+                ? `Последняя синхронизация • ${formatDateTime(latestAttempt)}`
+                : "Подключаюсь к потоку"
+        );
+    };
+
+    const renderAnalytics = () => {
+        const attempts = latestAttempts;
+        const stats = latestStats;
+        const blockedIps = latestBlockedIps;
         const latestAttempt = getLatestAttemptDate(attempts);
         const timeline = buildTimeline(attempts);
         const days = buildDaySeries(attempts);
@@ -800,10 +877,10 @@
         const highRiskEvents = Number(stats?.high_severity ?? 0);
         const blockedCount = Array.isArray(blockedIps) ? blockedIps.length : 0;
 
-        setText("analyticsStatusCopy", `Backend онлайн • ${formatDateTime(latestAttempt)}`);
+        updateAnalyticsStatus(latestAttempt);
 
         setText("kpiTotalEvents", formatNumber(totalEvents));
-        setText("kpiTotalMeta", "Вся доступная выборка backend");
+        setText("kpiTotalMeta", attempts.length > 0 ? "Вся доступная выборка сервера" : "Ожидание входящих событий");
         setText("kpiTotalFoot", `${formatNumber(successfulEvents)} успешных • ${formatNumber(failedEvents)} неудачных`);
 
         setText("kpiHighRisk", formatNumber(highRiskEvents));
@@ -812,7 +889,7 @@
 
         setText("kpiBlocked", formatNumber(blockedCount));
         setText("kpiBlockedMeta", blockedCount > 0 ? "Активные защитные меры" : "Блокировок сейчас нет");
-        setText("kpiBlockedFoot", blockedCount > 0 ? "Backend держит активные блокировки" : "Новых блокировок не зафиксировано");
+        setText("kpiBlockedFoot", blockedCount > 0 ? "Список блокировок обновляется в потоке" : "Новых блокировок не зафиксировано");
 
         setText("kpiWindow", formatNumber(comparison.current.total));
         setText("kpiWindowMeta", `Окно ${comparison.currentRange}`);
@@ -820,43 +897,45 @@
 
         setText(
             "timelineBadge",
-            timeline.peak ? `${formatNumber(timeline.peak.total)} событий в пике` : "Пик не определен"
+            timeline.peak ? `${formatNumber(timeline.peak.total)} событий в пике` : "Ожидание событий"
         );
         setText("timelinePeakValue", timeline.peak ? formatHourRange(timeline.peak.date) : "--");
         setText("timelineFailedValue", formatNumber(timeline.peak?.failed ?? 0));
 
         setText(
             "daysBadge",
-            days.peak ? `${formatShortDate(days.peak.date)} • ${formatNumber(days.peak.total)}` : "Нет данных"
+            days.peak ? `${formatShortDate(days.peak.date)} • ${formatNumber(days.peak.total)}` : "Ожидание событий"
         );
         setText("daysPeakValue", days.peak ? formatShortDate(days.peak.date) : "--");
         setText("daysActiveValue", formatNumber(days.items.length));
 
         setText(
             "geoBadge",
-            countries.peak ? `${compactLabel(countries.peak.label, 16)} • ${formatNumber(countries.peak.count)}` : "Нет данных"
+            countries.peak ? `${compactLabel(countries.peak.label, 16)} • ${formatNumber(countries.peak.count)}` : "Ожидание событий"
         );
         setText("geoTopValue", compactLabel(countries.peak?.label || "--", 18));
         setText("geoCountValue", formatNumber(countries.totalCount));
 
         setText(
             "hoursBadge",
-            hours.peak ? `${formatHourBand(hours.peak.hour)} • ${formatNumber(hours.peak.count)}` : "Нет данных"
+            hours.peak ? `${formatHourBand(hours.peak.hour)} • ${formatNumber(hours.peak.count)}` : "Ожидание событий"
         );
         setText("hoursPeakValue", hours.peak ? formatHourBand(hours.peak.hour) : "--");
         setText("hoursRangeValue", formatNumber(hours.activeHours));
 
-        const channelShare = channels.peak ? Math.round((channels.peak.count / attempts.length) * 100) : 0;
+        const channelShare = (channels.peak && attempts.length > 0)
+            ? Math.round((channels.peak.count / attempts.length) * 100)
+            : 0;
         setText(
             "channelsBadge",
-            channels.peak ? `${compactLabel(channels.peak.label, 16)} • ${channelShare}%` : "Нет данных"
+            channels.peak ? `${compactLabel(channels.peak.label, 16)} • ${channelShare}%` : "Ожидание событий"
         );
         setText("channelsTopValue", compactLabel(channels.peak?.label || "--", 18));
         setText("channelsCountValue", formatNumber(channels.totalCount));
 
         setText(
             "contextsBadge",
-            contexts.peak ? `${compactLabel(contexts.peak.label, 16)} • ${formatNumber(contexts.peak.count)}` : "Нет данных"
+            contexts.peak ? `${compactLabel(contexts.peak.label, 16)} • ${formatNumber(contexts.peak.count)}` : "Ожидание событий"
         );
         setText("contextsTopValue", compactLabel(contexts.peak?.label || "--", 18));
         setText("contextsCountValue", formatNumber(contexts.totalCount));
@@ -869,8 +948,107 @@
         renderContextsChart(contexts);
     };
 
+    const loadBlockedIps = async () => {
+        latestBlockedIps = await fetchPayload("/api/blocked-ips", []);
+        renderAnalytics();
+    };
+
+    const loadAnalytics = async () => {
+        const [stats, attempts, blockedIps] = await Promise.all([
+            fetchPayload("/api/stats", {}),
+            fetchPayload("/api/attempts?limit=120", []),
+            fetchPayload("/api/blocked-ips", []),
+        ]);
+
+        latestStats = stats || {};
+        latestAttempts = normalizeAttempts(attempts || []);
+        latestBlockedIps = Array.isArray(blockedIps) ? blockedIps : [];
+        renderAnalytics();
+    };
+
+    const requestStatsUpdate = () => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send("get_stats");
+        }
+    };
+
+    const handleWebSocketMessage = (message) => {
+        if (!message || !message.type) {
+            return;
+        }
+
+        if (message.type === "init") {
+            latestStats = message.data?.stats || latestStats;
+            latestAttempts = normalizeAttempts([
+                ...(message.data?.recent_attempts || []),
+                ...latestAttempts,
+            ]);
+            renderAnalytics();
+            return;
+        }
+
+        if ((message.type === "login_attempt" || message.type === "security_event") && message.data) {
+            const changed = mergeAttempt(message.data);
+            if (changed) {
+                renderAnalytics();
+                requestStatsUpdate();
+            }
+            return;
+        }
+
+        if (message.type === "ip_blocked") {
+            loadBlockedIps();
+            return;
+        }
+
+        if (message.type === "stats_update" && message.data) {
+            latestStats = message.data;
+            renderAnalytics();
+        }
+    };
+
+    const connectWebSocket = () => {
+        if (ws) {
+            ws.close();
+        }
+
+        ws = new WebSocket(wsUrl);
+
+        ws.onopen = () => {
+            isSocketConnected = true;
+            if (reconnectTimer) {
+                clearTimeout(reconnectTimer);
+                reconnectTimer = null;
+            }
+            requestStatsUpdate();
+            renderAnalytics();
+        };
+
+        ws.onmessage = (event) => {
+            try {
+                handleWebSocketMessage(JSON.parse(event.data));
+            } catch (error) {
+                console.error("Ошибка парсинга WebSocket analytics:", error);
+            }
+        };
+
+        ws.onerror = (error) => {
+            console.error("Ошибка WebSocket analytics:", error);
+        };
+
+        ws.onclose = () => {
+            isSocketConnected = false;
+            renderAnalytics();
+            if (reconnectTimer) {
+                clearTimeout(reconnectTimer);
+            }
+            reconnectTimer = setTimeout(connectWebSocket, 5000);
+        };
+    };
+
     window.addEventListener("load", () => {
         loadAnalytics();
+        connectWebSocket();
         window.setInterval(loadAnalytics, 30000);
     });
 })();

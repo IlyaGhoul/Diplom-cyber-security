@@ -64,6 +64,10 @@
             brute_force: "Перебор паролей",
             password_spraying: "Распыление паролей",
             account_enumeration: "Перебор учетных записей",
+            path_scanning: "Сканирование путей",
+            suspicious_404_burst: "Всплеск 404",
+            high_request_rate: "Всплеск запросов",
+            service_probe: "Проверка сервисов",
         };
         return labels[value] || value || "Событие безопасности";
     };
@@ -81,6 +85,7 @@
         const labels = {
             api_login: "API авторизации",
             demo_security: "Демо-журнал безопасности",
+            demo_web: "Демо web-журнал",
             manual_test: "Ручной тест",
             log_ingest: "Импорт журнала",
             windows_security: "Windows Security",

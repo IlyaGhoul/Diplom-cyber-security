@@ -445,13 +445,14 @@
         .attempts-section {
             display: grid;
             grid-template-columns: minmax(0, 1.65fr) minmax(360px, 1fr);
-            gap: 20px;
+            gap: 28px;
             align-items: start;
+            margin-bottom: 38px;
         }
 
         .attempts-side-column {
             display: grid;
-            gap: 20px;
+            gap: 24px;
             min-width: 0;
         }
 
@@ -521,6 +522,115 @@
             font-weight: 700;
         }
 
+        .filter-panel {
+            margin-bottom: 24px;
+            padding: 24px 26px;
+            border-radius: 20px;
+            background:
+                linear-gradient(180deg, rgba(10, 17, 31, 0.88), rgba(10, 17, 31, 0.72)),
+                radial-gradient(circle at top right, rgba(56, 189, 248, 0.06), transparent 32%);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            box-shadow: 0 12px 26px rgba(2, 6, 23, 0.16);
+        }
+
+        .filter-panel-header {
+            display: flex;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 18px;
+        }
+
+        .filter-summary {
+            margin-top: 8px;
+            color: var(--muted);
+            font-size: 0.92rem;
+            line-height: 1.5;
+        }
+
+        .filter-form {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+            gap: 14px;
+        }
+
+        .filter-field {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .filter-field-label {
+            color: var(--muted);
+            font-size: 0.82rem;
+            letter-spacing: 0.04em;
+            text-transform: uppercase;
+        }
+
+        .filter-input,
+        .filter-select {
+            width: 100%;
+            border-radius: 14px;
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            background: rgba(15, 23, 42, 0.72);
+            color: #e5eefb;
+            padding: 12px 14px;
+            font: inherit;
+            transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .filter-input::placeholder {
+            color: rgba(148, 163, 184, 0.72);
+        }
+
+        .filter-input:focus,
+        .filter-select:focus {
+            outline: none;
+            border-color: rgba(56, 189, 248, 0.55);
+            background: rgba(15, 23, 42, 0.92);
+            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+        }
+
+        .filter-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .filter-button {
+            border: 1px solid rgba(56, 189, 248, 0.26);
+            background: rgba(56, 189, 248, 0.14);
+            color: #e5eefb;
+            border-radius: 999px;
+            padding: 10px 16px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .filter-button:hover {
+            background: rgba(56, 189, 248, 0.22);
+            border-color: rgba(56, 189, 248, 0.34);
+            transform: translateY(-1px);
+        }
+
+        .filter-button:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .filter-button-secondary {
+            border-color: rgba(148, 163, 184, 0.18);
+            background: rgba(15, 23, 42, 0.72);
+        }
+
+        .filter-button-secondary:hover {
+            background: rgba(30, 41, 59, 0.88);
+            border-color: rgba(148, 163, 184, 0.26);
+        }
+
         .attempts-list {
             flex: 1;
             overflow-y: auto;
@@ -528,8 +638,8 @@
         }
 
         .panel-footer {
-            margin-top: 18px;
-            padding-top: 16px;
+            margin-top: 22px;
+            padding-top: 18px;
             border-top: 1px solid rgba(148, 163, 184, 0.16);
         }
 
@@ -578,13 +688,21 @@
         .attempt-item {
             border-radius: 16px;
             padding: 20px;
-            margin-bottom: 14px;
+            margin-bottom: 20px;
             background:
                 linear-gradient(180deg, rgba(15, 23, 42, 0.92), rgba(15, 23, 42, 0.76)),
                 radial-gradient(circle at top right, rgba(56, 189, 248, 0.08), transparent 28%);
             border: 1px solid rgba(148, 163, 184, 0.14);
             border-left: 4px solid #64748b;
             box-shadow: 0 8px 18px rgba(2, 6, 23, 0.14);
+        }
+
+        .attempt-item:last-child {
+            margin-bottom: 4px;
+        }
+
+        .analytics-grid-secondary {
+            margin-top: 12px;
         }
 
         .attempt-item.success {
@@ -1148,7 +1266,7 @@
                 <a class="monitor-route-card" href="#historyDetails">
                     <span class="monitor-route-kicker">03 / Переход</span>
                     <span class="monitor-route-title">История и реакция</span>
-                    <span class="monitor-route-copy">Архив событий, живая лента, блокировки и уточняющая аналитика.</span>
+                    <span class="monitor-route-copy">Архив авторизации, живая лента входов, блокировки и уточняющая аналитика.</span>
                     <span class="monitor-route-action">Открыть блок</span>
                 </a>
             </div>
@@ -1241,11 +1359,66 @@
             <h2>История и реакция</h2>
         </div>
 
+        <div class="filter-panel" aria-label="Фильтры истории событий">
+            <div class="filter-panel-header">
+                <div>
+                    <div class="panel-title">Фильтры архива</div>
+                    <div class="filter-summary" id="attemptFiltersSummary">Показываю все события архива.</div>
+                </div>
+                <div class="filter-actions">
+                    <button class="filter-button filter-button-secondary" id="attemptFiltersReset" type="button">Сбросить</button>
+                    <button class="filter-button" id="attemptFiltersApply" type="button">Применить</button>
+                </div>
+            </div>
+            <div class="filter-form">
+                <label class="filter-field">
+                    <span class="filter-field-label">Пользователь</span>
+                    <input class="filter-input" id="filterUsername" type="search" placeholder="например, ilya">
+                </label>
+                <label class="filter-field">
+                    <span class="filter-field-label">IP-адрес</span>
+                    <input class="filter-input" id="filterIpAddress" type="search" placeholder="например, 193.27.19">
+                </label>
+                <label class="filter-field">
+                    <span class="filter-field-label">Тип события</span>
+                    <select class="filter-select" id="filterAttackType">
+                        <option value="">Все события</option>
+                        <option value="successful_login">Успешный вход</option>
+                        <option value="failed_login">Ошибка авторизации</option>
+                        <option value="suspicious_success">Подозрительный успешный вход</option>
+                        <option value="brute_force">Перебор паролей</option>
+                        <option value="password_spraying">Распыление паролей</option>
+                        <option value="account_enumeration">Перебор пользователей</option>
+                    </select>
+                </label>
+                <label class="filter-field">
+                    <span class="filter-field-label">Уровень риска</span>
+                    <select class="filter-select" id="filterThreatLevel">
+                        <option value="">Все уровни</option>
+                        <option value="low">Низкий</option>
+                        <option value="medium">Средний</option>
+                        <option value="high">Высокий</option>
+                        <option value="critical">Критический</option>
+                    </select>
+                </label>
+                <label class="filter-field">
+                    <span class="filter-field-label">Интервал</span>
+                    <select class="filter-select" id="filterMinutes">
+                        <option value="">За все время</option>
+                        <option value="15">Последние 15 минут</option>
+                        <option value="60">Последний час</option>
+                        <option value="360">Последние 6 часов</option>
+                        <option value="1440">Последние сутки</option>
+                    </select>
+                </label>
+            </div>
+        </div>
+
         <div class="attempts-section">
             <div class="panel panel-recent">
                 <div class="panel-header">
                     <div class="panel-title-wrap">
-                        <div class="panel-title">Архив интервала</div>
+                        <div class="panel-title">Архив авторизации</div>
                     </div>
                     <div class="panel-count" id="recentAttemptsCount">0</div>
                 </div>
@@ -1267,24 +1440,42 @@
                 <div class="panel panel-side" id="liveStream">
                     <div class="panel-header">
                         <div class="panel-title-wrap">
-                            <div class="panel-title">Живая лента</div>
+                            <div class="panel-title">Живая лента авторизации</div>
                         </div>
                         <div class="panel-count" id="liveAttemptsCount">0</div>
                     </div>
                     <div class="attempts-list" id="liveAttemptsList">
                         <div class="empty-state">Ожидание новых событий...</div>
                     </div>
+                    <div class="panel-footer">
+                        <div class="pagination-controls">
+                            <div class="pagination-summary" id="liveAttemptsPageInfo">Подключение к потоку...</div>
+                            <div class="pagination-actions">
+                                <button class="pagination-button" id="liveAttemptsPrev" type="button">Назад</button>
+                                <button class="pagination-button" id="liveAttemptsNext" type="button">Дальше</button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div class="panel panel-side">
                     <div class="panel-header">
                         <div class="panel-title-wrap">
-                            <div class="panel-title">Контур блокировок</div>
+                            <div class="panel-title">Блокировки авторизации</div>
                         </div>
                         <div class="panel-count" id="blockedIpsCount">0</div>
                     </div>
                     <div class="attempts-list" id="blockedIpsList">
                         <div class="empty-state">Активных блокировок нет</div>
+                    </div>
+                    <div class="panel-footer">
+                        <div class="pagination-controls">
+                            <div class="pagination-summary" id="blockedIpsPageInfo">Активных блокировок нет</div>
+                            <div class="pagination-actions">
+                                <button class="pagination-button" id="blockedIpsPrev" type="button">Назад</button>
+                                <button class="pagination-button" id="blockedIpsNext" type="button">Дальше</button>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1325,6 +1516,6 @@
         <div class="last-update" id="lastUpdate">Последнее обновление: --</div>
     </div>
 
-    <script src="app.js?v=20260426-livefix"></script>
+    <script src="app.js?v=20260502-filters1" defer></script>
 </body>
 </html>
