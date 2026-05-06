@@ -170,6 +170,9 @@ class SignalPreviewWidget(QtWidgets.QWidget):
 
 
 class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
+    sendFinished = QtCore.pyqtSignal(bool)
+    sendFailed = QtCore.pyqtSignal(str)
+
     def __init__(self):
         super().__init__()
         self.setupUi(self)
@@ -182,6 +185,8 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
         self.apply_styles()
         self.populate_defaults()
         self.bind_actions()
+        self.sendFinished.connect(self.update_ui_after_send)
+        self.sendFailed.connect(self.update_ui_error)
         self.set_status_message("Приложение готово к работе.", "idle")
 
         logger.info("Инициализация desktop-клиента завершена")
@@ -545,6 +550,49 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
 
         thread = threading.Thread(target=self.send_data_thread, args=(username, password), daemon=True)
         thread.start()
+
+    def send_data_thread(self, username: str, password: str) -> None:
+        try:
+            payload = {
+                "username": username,
+                "password": password,
+                "client_type": "desktop",
+                "user_agent": "Cyber Vis Desktop",
+                "ip_address": self.detect_ip_address(),
+            }
+            response = requests.post(
+                f"{self.api_base}/api/auth/login",
+                json=payload,
+                timeout=12,
+            )
+        except requests.RequestException:
+            logger.error("Authorization request failed", exc_info=True)
+            self.sendFailed.emit("Нет связи с сервером. Проверьте подключение и попробуйте снова.")
+            return
+        except Exception:
+            logger.error("Unexpected authorization error", exc_info=True)
+            self.sendFailed.emit("Не удалось обработать запрос. Попробуйте еще раз.")
+            return
+
+        try:
+            data = response.json()
+        except ValueError:
+            data = None
+
+        if not response.ok:
+            logger.error("API returned HTTP %s during authorization", response.status_code)
+            self.sendFailed.emit("Сервер вернул ошибку. Попробуйте чуть позже.")
+            return
+
+        if isinstance(data, dict) and bool(data.get("success")):
+            self.sendFinished.emit(True)
+            return
+
+        if isinstance(data, dict) and data.get("message"):
+            self.sendFailed.emit(str(data["message"]))
+            return
+
+        self.sendFinished.emit(False)
 
     def detect_ip_address(self) -> str:
         try:
