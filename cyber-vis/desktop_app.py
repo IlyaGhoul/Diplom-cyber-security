@@ -4,8 +4,7 @@ import os
 import socket
 import sys
 import threading
-import json
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 
 import requests
@@ -17,34 +16,6 @@ DEFAULT_API_BASE = "https://api.cybattack.ru"
 WINDOW_WIDTH = 1080
 WINDOW_HEIGHT = 700
 STATUS_MESSAGE_DURATION_MS = 6000
-SHOW_DEMO_SCENARIOS = False
-
-SCENARIO_DEFINITIONS = (
-    {
-        "key": "404_burst",
-        "label": "Всплеск 404",
-        "description": "Серия обращений к несуществующим страницам.",
-        "tone": "warning",
-    },
-    {
-        "key": "path_scan",
-        "label": "Сканирование путей",
-        "description": "Проверка /admin, /.env, phpMyAdmin и служебных URL.",
-        "tone": "danger",
-    },
-    {
-        "key": "traffic_surge",
-        "label": "Всплеск запросов",
-        "description": "Резкий рост запросов от одного источника.",
-        "tone": "accent",
-    },
-    {
-        "key": "service_probe",
-        "label": "Проверка сервисов",
-        "description": "Попытки проверить интерфейсы входа и служебные адреса.",
-        "tone": "violet",
-    },
-)
 
 
 def get_runtime_path(*parts: str) -> Path:
@@ -205,8 +176,6 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
         self.api_base = get_api_base()
         self.statusLabel = None
         self.statusFrame = None
-        self.scenarioButtons = []
-        self.defaultScenarioTexts = {}
 
         self.configure_window()
         self.build_visual_layout()
@@ -331,68 +300,6 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
         credentials_note.setText(
             "Кнопка входа отправляет событие авторизации в backend, после чего оно сразу появляется в мониторинге и аналитике."
         )
-
-        scenarios_frame = QtWidgets.QFrame(auth_panel)
-        scenarios_frame.setObjectName("scenariosFrame")
-        scenarios_frame.setAttribute(QtCore.Qt.WidgetAttribute.WA_StyledBackground, True)
-        scenarios_layout = QtWidgets.QVBoxLayout(scenarios_frame)
-        scenarios_layout.setContentsMargins(18, 18, 18, 18)
-        scenarios_layout.setSpacing(14)
-
-        scenarios_title = QtWidgets.QLabel("Демонстрационные сценарии", scenarios_frame)
-        scenarios_title.setObjectName("scenarioTitle")
-
-        scenarios_copy = QtWidgets.QLabel(
-            "Отправляют готовые пакеты событий через /api/events/ingest и сразу создают заметную активность в панели и аналитике.",
-            scenarios_frame,
-        )
-        scenarios_copy.setObjectName("scenarioCopy")
-        scenarios_copy.setWordWrap(True)
-
-        scenario_grid = QtWidgets.QGridLayout()
-        scenario_grid.setContentsMargins(0, 0, 0, 0)
-        scenario_grid.setHorizontalSpacing(12)
-        scenario_grid.setVerticalSpacing(12)
-
-        for index, scenario in enumerate(SCENARIO_DEFINITIONS):
-            button = QtWidgets.QPushButton(scenario["label"], scenarios_frame)
-            button.setObjectName("scenarioButton")
-            button.setProperty("scenario", "true")
-            button.setProperty("tone", scenario["tone"])
-            button.setCursor(QtGui.QCursor(QtCore.Qt.CursorShape.PointingHandCursor))
-            button.setToolTip(scenario["description"])
-            button.clicked.connect(
-                lambda _, scenario_key=scenario["key"], scenario_label=scenario["label"]: self.send_scenario_in_thread(
-                    scenario_key,
-                    scenario_label,
-                )
-            )
-
-            note = QtWidgets.QLabel(scenario["description"], scenarios_frame)
-            note.setObjectName("scenarioNote")
-            note.setWordWrap(True)
-
-            card = QtWidgets.QFrame(scenarios_frame)
-            card.setObjectName("scenarioCard")
-            card.setAttribute(QtCore.Qt.WidgetAttribute.WA_StyledBackground, True)
-            card_layout = QtWidgets.QVBoxLayout(card)
-            card_layout.setContentsMargins(14, 14, 14, 14)
-            card_layout.setSpacing(10)
-            card_layout.addWidget(button)
-            card_layout.addWidget(note)
-
-            row = index // 2
-            column = index % 2
-            scenario_grid.addWidget(card, row, column)
-            self.scenarioButtons.append(button)
-            self.defaultScenarioTexts[button] = scenario["label"]
-
-        scenarios_layout.addWidget(scenarios_title)
-        scenarios_layout.addWidget(scenarios_copy)
-        scenarios_layout.addLayout(scenario_grid)
-        if not SHOW_DEMO_SCENARIOS:
-            scenarios_frame.hide()
-
         self.statusFrame = QtWidgets.QFrame(auth_panel)
         self.statusFrame.setObjectName("statusFrame")
         self.statusFrame.setProperty("state", "idle")
@@ -432,7 +339,6 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
         auth_layout.addWidget(self.lineEdit_2)
         auth_layout.addWidget(credentials_note)
         auth_layout.addSpacing(8)
-        auth_layout.addWidget(scenarios_frame)
         auth_layout.addWidget(self.statusFrame)
         auth_layout.addStretch()
         auth_layout.addLayout(button_row)
@@ -451,32 +357,6 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
                         stop:1 rgba(3, 8, 18, 255));
                 color: #eef4ff;
                 font-family: "Segoe UI";
-            }
-            QScrollArea#authScroll {
-                background: transparent;
-                border: none;
-            }
-            QScrollBar:vertical {
-                background: rgba(255, 255, 255, 0.04);
-                width: 10px;
-                margin: 24px 0 24px 0;
-                border-radius: 5px;
-            }
-            QScrollBar::handle:vertical {
-                background: rgba(113, 173, 255, 0.42);
-                min-height: 56px;
-                border-radius: 5px;
-            }
-            QScrollBar::handle:vertical:hover {
-                background: rgba(113, 173, 255, 0.58);
-            }
-            QScrollBar::sub-line:vertical,
-            QScrollBar::add-line:vertical,
-            QScrollBar::sub-page:vertical,
-            QScrollBar::add-page:vertical {
-                background: transparent;
-                border: none;
-                height: 0;
             }
             QFrame#artPanel, QFrame#authPanel {
                 border-radius: 32px;
@@ -502,26 +382,6 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
                 color: rgba(214, 228, 248, 0.82);
                 font-size: 14px;
                 line-height: 1.45;
-            }
-            QFrame#scenariosFrame {
-                border-radius: 24px;
-                background: rgba(255, 255, 255, 0.04);
-                border: 1px solid rgba(133, 179, 255, 0.14);
-            }
-            QLabel#scenarioTitle {
-                color: #f5fbff;
-                font-size: 18px;
-                font-weight: 700;
-            }
-            QLabel#scenarioCopy, QLabel#scenarioNote {
-                color: rgba(214, 228, 248, 0.8);
-                font-size: 13px;
-                line-height: 1.45;
-            }
-            QFrame#scenarioCard {
-                border-radius: 18px;
-                background: rgba(7, 15, 29, 0.64);
-                border: 1px solid rgba(126, 164, 255, 0.12);
             }
             QFrame#endpointFrame {
                 border-radius: 24px;
@@ -630,46 +490,6 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
             QPushButton#secondaryButton:pressed {
                 background: rgba(255, 255, 255, 0.12);
             }
-            QPushButton#scenarioButton {
-                min-height: 48px;
-                border-radius: 14px;
-                color: #eff6ff;
-                border: 1px solid rgba(126, 164, 255, 0.18);
-                background: rgba(255, 255, 255, 0.04);
-                text-align: left;
-                padding: 0 16px;
-            }
-            QPushButton#scenarioButton:hover {
-                background: rgba(255, 255, 255, 0.08);
-            }
-            QPushButton#scenarioButton[tone="warning"] {
-                border: 1px solid rgba(251, 191, 36, 0.28);
-                background: rgba(251, 191, 36, 0.1);
-            }
-            QPushButton#scenarioButton[tone="warning"]:hover {
-                background: rgba(251, 191, 36, 0.16);
-            }
-            QPushButton#scenarioButton[tone="danger"] {
-                border: 1px solid rgba(248, 113, 113, 0.28);
-                background: rgba(248, 113, 113, 0.1);
-            }
-            QPushButton#scenarioButton[tone="danger"]:hover {
-                background: rgba(248, 113, 113, 0.16);
-            }
-            QPushButton#scenarioButton[tone="accent"] {
-                border: 1px solid rgba(56, 189, 248, 0.28);
-                background: rgba(56, 189, 248, 0.1);
-            }
-            QPushButton#scenarioButton[tone="accent"]:hover {
-                background: rgba(56, 189, 248, 0.16);
-            }
-            QPushButton#scenarioButton[tone="violet"] {
-                border: 1px solid rgba(168, 85, 247, 0.28);
-                background: rgba(168, 85, 247, 0.1);
-            }
-            QPushButton#scenarioButton[tone="violet"]:hover {
-                background: rgba(168, 85, 247, 0.16);
-            }
             """
         )
 
@@ -709,12 +529,6 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
 
     def set_action_buttons_enabled(self, enabled: bool) -> None:
         self.pushButton.setEnabled(enabled)
-        for button in self.scenarioButtons:
-            button.setEnabled(enabled)
-
-    def reset_scenario_button_texts(self) -> None:
-        for button, text in self.defaultScenarioTexts.items():
-            button.setText(text)
 
     def send_data_in_thread(self) -> None:
         username = self.lineEdit.text().strip()
@@ -727,294 +541,10 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
         logger.info("Запуск отправки события авторизации")
         self.set_action_buttons_enabled(False)
         self.pushButton.setText("Отправка...")
-        self.reset_scenario_button_texts()
         self.set_status_message("Отправляю событие авторизации на сервер.", "pending")
 
         thread = threading.Thread(target=self.send_data_thread, args=(username, password), daemon=True)
         thread.start()
-
-    def send_scenario_in_thread(self, scenario_key: str, scenario_label: str) -> None:
-        logger.info("Запуск demo-сценария: %s", scenario_key)
-        self.set_action_buttons_enabled(False)
-        self.pushButton.setText("Войти в систему")
-        self.reset_scenario_button_texts()
-
-        button = next((item for item in self.scenarioButtons if self.defaultScenarioTexts.get(item) == scenario_label), None)
-        if button is not None:
-            button.setText("Отправка...")
-
-        self.set_status_message(f"Отправляю сценарий «{scenario_label}» в поток событий.", "pending")
-        thread = threading.Thread(
-            target=self.send_scenario_thread,
-            args=(scenario_key, scenario_label),
-            daemon=True,
-        )
-        thread.start()
-
-    def send_data_thread(self, username: str, password: str) -> None:
-        login_url = f"{self.api_base}/api/auth/login"
-
-        try:
-            logger.info("Подготовка запроса к серверу")
-            ip_address = self.detect_ip_address()
-
-            json_data = {
-                "username": username,
-                "password": password,
-                "client_type": "desktop",
-                "user_agent": "PyQt-Auth-Client/1.0",
-                "ip_address": ip_address,
-            }
-            headers = {
-                "User-Agent": "PyQt-Auth-Client/1.0",
-                "Content-Type": "application/json",
-            }
-
-            response = requests.post(login_url, json=json_data, headers=headers, timeout=4)
-            logger.info("Ответ сервера получен: %s", response.status_code)
-            payload = response.json()
-            success = payload.get("success", False)
-            logger.debug("Ответ сервера: %s", payload)
-
-            QtCore.QMetaObject.invokeMethod(
-                self,
-                "update_ui_after_send",
-                QtCore.Qt.ConnectionType.QueuedConnection,
-                QtCore.Q_ARG(bool, success),
-            )
-        except ValueError:
-            logger.exception("Сервер вернул некорректный JSON")
-            QtCore.QMetaObject.invokeMethod(
-                self,
-                "update_ui_error",
-                QtCore.Qt.ConnectionType.QueuedConnection,
-                QtCore.Q_ARG(str, "Сервер вернул некорректный ответ."),
-            )
-        except requests.exceptions.ConnectionError:
-            logger.exception("Не удалось подключиться к серверу")
-            QtCore.QMetaObject.invokeMethod(
-                self,
-                "update_ui_error",
-                QtCore.Qt.ConnectionType.QueuedConnection,
-                QtCore.Q_ARG(str, f"Нет соединения с {login_url}."),
-            )
-        except requests.exceptions.Timeout:
-            logger.exception("Сервер не ответил вовремя")
-            QtCore.QMetaObject.invokeMethod(
-                self,
-                "update_ui_error",
-                QtCore.Qt.ConnectionType.QueuedConnection,
-                QtCore.Q_ARG(str, "Сервер не ответил вовремя."),
-            )
-        except requests.exceptions.RequestException as exc:
-            logger.exception("Ошибка сетевого запроса")
-            QtCore.QMetaObject.invokeMethod(
-                self,
-                "update_ui_error",
-                QtCore.Qt.ConnectionType.QueuedConnection,
-                QtCore.Q_ARG(str, f"Ошибка сетевого запроса: {str(exc)[:80]}"),
-            )
-        except Exception as exc:
-            logger.exception("Неожиданная ошибка")
-            QtCore.QMetaObject.invokeMethod(
-                self,
-                "update_ui_error",
-                QtCore.Qt.ConnectionType.QueuedConnection,
-                QtCore.Q_ARG(str, f"Неожиданная ошибка: {str(exc)[:80]}"),
-            )
-
-    def build_scenario_events(self, scenario_key: str) -> list[dict]:
-        base_time = datetime.now() - timedelta(seconds=24)
-        host_name = socket.gethostname()
-
-        scenarios = {
-            "404_burst": {
-                "ip": "91.200.12.42",
-                "service_name": "nginx",
-                "attack_type": "suspicious_404_burst",
-                "threat_level": "high",
-                "username": "web-probe",
-                "paths": [
-                    "/backup.zip",
-                    "/admin",
-                    "/admin/login",
-                    "/phpmyadmin",
-                    "/.env",
-                ],
-                "reason_prefix": "Серия запросов к несуществующей странице",
-            },
-            "path_scan": {
-                "ip": "185.17.25.77",
-                "service_name": "nginx",
-                "attack_type": "path_scanning",
-                "threat_level": "high",
-                "username": "scanner",
-                "paths": [
-                    "/.git/config",
-                    "/wp-login.php",
-                    "/server-status",
-                    "/config.php",
-                    "/actuator/health",
-                    "/admin/panel",
-                ],
-                "reason_prefix": "Подозрительный запрос к служебному пути",
-            },
-            "traffic_surge": {
-                "ip": "45.146.164.11",
-                "service_name": "reverse_proxy",
-                "attack_type": "high_request_rate",
-                "threat_level": "medium",
-                "username": "burst-client",
-                "paths": [
-                    "/api/login",
-                    "/api/login",
-                    "/api/login",
-                    "/api/login",
-                    "/api/status",
-                    "/api/status",
-                    "/api/status",
-                    "/api/status",
-                ],
-                "reason_prefix": "Зафиксирован всплеск запросов к endpoint",
-            },
-            "service_probe": {
-                "ip": "103.245.222.133",
-                "service_name": "apache",
-                "attack_type": "service_probe",
-                "threat_level": "medium",
-                "username": "service-check",
-                "paths": [
-                    "/remote/login",
-                    "/owa/auth/logon.aspx",
-                    "/vpn/index.html",
-                    "/admin/api",
-                ],
-                "reason_prefix": "Попытка проверить интерфейс",
-            },
-        }
-
-        scenario = scenarios.get(scenario_key)
-        if not scenario:
-            raise ValueError(f"Неизвестный сценарий: {scenario_key}")
-
-        events = []
-        for index, path in enumerate(scenario["paths"]):
-            timestamp = (base_time + timedelta(seconds=index * 3)).isoformat()
-            http_status = 404 if scenario_key in {"404_burst", "path_scan"} else 200
-            http_method = "GET" if index % 2 == 0 else "POST"
-            events.append(
-                {
-                    "timestamp": timestamp,
-                    "username": scenario["username"],
-                    "ip_address": scenario["ip"],
-                    "success": False,
-                    "reason": f"{scenario['reason_prefix']} {path}",
-                    "log_source": "demo_web",
-                    "source_host": host_name,
-                    "service_name": scenario["service_name"],
-                    "event_category": "web_security",
-                    "attack_type": scenario["attack_type"],
-                    "threat_level": scenario["threat_level"],
-                    "request_path": path,
-                    "http_method": http_method,
-                    "http_status": http_status,
-                    "user_agent": f"DesktopScenario/{scenario_key}",
-                    "request_rate": len(scenario["paths"]),
-                }
-            )
-
-        return events
-
-    def send_scenario_thread(self, scenario_key: str, scenario_label: str) -> None:
-        ingest_url = f"{self.api_base}/api/events/ingest"
-
-        try:
-            scenario_events = self.build_scenario_events(scenario_key)
-            session = requests.Session()
-            headers = {
-                "User-Agent": "PyQt-Scenario-Client/1.0",
-                "Content-Type": "application/json",
-            }
-
-            sent_count = 0
-            accepted_count = 0
-            suppressed_count = 0
-            protection_messages: list[str] = []
-            for event in scenario_events:
-                payload = {
-                    "raw_message": json.dumps(event, ensure_ascii=False),
-                    "log_source": event["log_source"],
-                    "source_host": event["source_host"],
-                    "service_name": event["service_name"],
-                    "client_type": "desktop",
-                    "user_agent": "PyQt-Scenario-Client/1.0",
-                    "ingest_method": "desktop_scenario",
-                }
-                response = session.post(ingest_url, json=payload, headers=headers, timeout=4)
-                response.raise_for_status()
-                response_payload = response.json()
-                sent_count += 1
-                if response_payload.get("data"):
-                    accepted_count += 1
-                if response_payload.get("suppressed"):
-                    suppressed_count += 1
-
-                protection_message = response_payload.get("blocked_message")
-                if protection_message:
-                    normalized_message = str(protection_message).strip()
-                    if normalized_message and normalized_message not in protection_messages:
-                        protection_messages.append(normalized_message)
-
-            logger.info("Сценарий %s отправлен, событий: %s", scenario_key, sent_count)
-            QtCore.QMetaObject.invokeMethod(
-                self,
-                "update_scenario_success",
-                QtCore.Qt.ConnectionType.QueuedConnection,
-                QtCore.Q_ARG(str, scenario_label),
-                QtCore.Q_ARG(int, accepted_count),
-                QtCore.Q_ARG(int, suppressed_count),
-                QtCore.Q_ARG(str, protection_messages[0] if protection_messages else ""),
-            )
-        except ValueError as exc:
-            logger.exception("Ошибка подготовки сценария")
-            QtCore.QMetaObject.invokeMethod(
-                self,
-                "update_ui_error",
-                QtCore.Qt.ConnectionType.QueuedConnection,
-                QtCore.Q_ARG(str, str(exc)),
-            )
-        except requests.exceptions.ConnectionError:
-            logger.exception("Не удалось подключиться к серверу для сценария")
-            QtCore.QMetaObject.invokeMethod(
-                self,
-                "update_ui_error",
-                QtCore.Qt.ConnectionType.QueuedConnection,
-                QtCore.Q_ARG(str, f"Нет соединения с {ingest_url}."),
-            )
-        except requests.exceptions.Timeout:
-            logger.exception("Сервер не ответил вовремя при сценарии")
-            QtCore.QMetaObject.invokeMethod(
-                self,
-                "update_ui_error",
-                QtCore.Qt.ConnectionType.QueuedConnection,
-                QtCore.Q_ARG(str, "Сценарий не успел отправиться: таймаут сервера."),
-            )
-        except requests.exceptions.RequestException as exc:
-            logger.exception("Ошибка сетевого запроса при сценарии")
-            QtCore.QMetaObject.invokeMethod(
-                self,
-                "update_ui_error",
-                QtCore.Qt.ConnectionType.QueuedConnection,
-                QtCore.Q_ARG(str, f"Ошибка сценария: {str(exc)[:80]}"),
-            )
-        except Exception as exc:
-            logger.exception("Неожиданная ошибка сценария")
-            QtCore.QMetaObject.invokeMethod(
-                self,
-                "update_ui_error",
-                QtCore.Qt.ConnectionType.QueuedConnection,
-                QtCore.Q_ARG(str, f"Неожиданная ошибка сценария: {str(exc)[:80]}"),
-            )
 
     def detect_ip_address(self) -> str:
         try:
@@ -1058,46 +588,13 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
     def update_ui_error(self, error_msg: str) -> None:
         logger.error("Обновление UI с ошибкой: %s", error_msg)
         self.pushButton.setText("Повторить")
-        self.reset_scenario_button_texts()
         self.set_status_message(error_msg, "error")
-        QtCore.QTimer.singleShot(STATUS_MESSAGE_DURATION_MS, self.reset_ui)
-
-    @QtCore.pyqtSlot(str, int)
-    def update_scenario_success(self, scenario_label: str, sent_count: int) -> None:
-        logger.info("Сценарий %s завершен успешно, событий: %s", scenario_label, sent_count)
-        self.reset_scenario_button_texts()
-        self.set_status_message(
-            f"Сценарий «{scenario_label}» отправлен. Добавлено событий: {sent_count}.",
-            "success",
-        )
-        QtCore.QTimer.singleShot(STATUS_MESSAGE_DURATION_MS, self.reset_ui)
-
-    @QtCore.pyqtSlot(str, int, int, str)
-    def update_scenario_success(self, scenario_label: str, accepted_count: int, suppressed_count: int, protection_message: str) -> None:
-        logger.info(
-            "Сценарий %s завершен. accepted=%s suppressed=%s protection=%s",
-            scenario_label,
-            accepted_count,
-            suppressed_count,
-            bool(protection_message),
-        )
-        self.reset_scenario_button_texts()
-        if protection_message:
-            summary = (
-                f"Сценарий «{scenario_label}» запущен. Защита сработала: принято {accepted_count}, "
-                f"подавлено после блокировки {suppressed_count}. {protection_message}"
-            )
-        else:
-            summary = f"Сценарий «{scenario_label}» отправлен. Добавлено событий: {accepted_count}."
-
-        self.set_status_message(summary, "success")
         QtCore.QTimer.singleShot(STATUS_MESSAGE_DURATION_MS, self.reset_ui)
 
     def reset_ui(self) -> None:
         logger.info("Сброс UI в исходное состояние")
         self.set_action_buttons_enabled(True)
         self.pushButton.setText("Отправить вход")
-        self.reset_scenario_button_texts()
         self.set_status_message("Приложение готово к работе.", "idle")
 
 

@@ -22,7 +22,7 @@ from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSoc
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from database import ATTACK_TYPE_LABELS, db
+from database import db
 from log_parser import parse_security_event
 
 
@@ -57,61 +57,6 @@ RAW_USERS = {
     "user": "password",
 }
 USERS = {username: hashlib.sha256(password.encode()).hexdigest() for username, password in RAW_USERS.items()}
-
-WEB_PROTECTION_RULES = {
-    "suspicious_404_burst": {
-        "threshold": 4,
-        "minutes": 10,
-        "duration_minutes": 15,
-        "reason": "Автоматическая защита: всплеск 404 и обращений к несуществующим ресурсам",
-        "message": "Защита сработала: источник временно заблокирован после серии 404-запросов.",
-    },
-    "path_scanning": {
-        "threshold": 4,
-        "minutes": 10,
-        "duration_minutes": 30,
-        "reason": "Автоматическая защита: сканирование служебных и чувствительных путей",
-        "message": "Защита сработала: источник заблокирован за сканирование чувствительных путей.",
-    },
-    "high_request_rate": {
-        "threshold": 1,
-        "minutes": 5,
-        "duration_minutes": 10,
-        "reason": "Автоматическая защита: аномально высокий поток запросов",
-        "message": "Защита сработала: источник временно ограничен из-за всплеска запросов.",
-    },
-    "service_probe": {
-        "threshold": 4,
-        "minutes": 15,
-        "duration_minutes": 20,
-        "reason": "Автоматическая защита: разведка интерфейсов и сервисов",
-        "message": "Защита сработала: источник заблокирован после проверки служебных интерфейсов.",
-    },
-}
-
-PATH_SCANNING_MARKERS = (
-    "/.git",
-    "/.env",
-    "/wp-login.php",
-    "/phpmyadmin",
-    "/server-status",
-    "/actuator",
-    "/config.php",
-    "/backup",
-    "/admin/panel",
-)
-
-SERVICE_PROBE_MARKERS = (
-    "/remote/login",
-    "/owa/auth/logon.aspx",
-    "/vpn/",
-    "/admin/api",
-    "/manager/html",
-    "/webmail",
-)
-
-WEB_RATE_THRESHOLD = 6
-
 
 class LoginRequest(BaseModel):
     username: str
@@ -449,7 +394,6 @@ def classify_attempt(
     failure_context: dict | None = None,
     account_context: dict | None = None,
     username: str | None = None,
-    current_ip: str | None = None,
     reason: str = "",
 ) -> tuple[str, str]:
     failure_context = failure_context or {}
@@ -458,15 +402,11 @@ def classify_attempt(
     usernames = set(failure_context.get("usernames") or [])
     unknown_user_failures = int(failure_context.get("unknown_user_failures", 0) or 0)
     account_failures = int(account_context.get("total_failures", 0) or 0)
-    account_ips = set(account_context.get("ip_addresses") or [])
 
     if username:
         usernames.add(username)
     if reason_mentions_unknown_user(reason):
         unknown_user_failures += 1
-    if current_ip:
-        account_ips.add(current_ip)
-
     if success:
         if total_failures >= 3 or account_failures >= 3:
             return "suspicious_success", "medium"
@@ -477,40 +417,12 @@ def classify_attempt(
 
     if total_failures >= 5 and len(usernames) >= 3:
         return "password_spraying", "high"
-    if username and account_failures >= 4 and len(account_ips) >= 3:
-        return "account_targeting", "high"
     if unknown_user_failures >= 3:
         return "account_enumeration", "high"
     if total_failures >= 3:
         return "brute_force", "high"
     return "failed_login", "medium"
 
-
-def normalize_request_path(path: str | None) -> str:
-    normalized = str(path or "").strip().lower()
-    if not normalized:
-        return "/"
-    return normalized.split("?", 1)[0]
-
-
-def classify_web_event(parsed_event: dict, ip_address: str | None = None) -> tuple[str, str]:
-    request_path = normalize_request_path(parsed_event.get("request_path"))
-    status_code = int(parsed_event.get("http_status") or 0)
-    recent_events = 0
-    if ip_address:
-        recent_events = db.get_security_event_count(ip_address, minutes=5, event_category="web_security") + 1
-
-    if any(request_path.startswith(marker) for marker in PATH_SCANNING_MARKERS):
-        return "path_scanning", "high"
-    if any(request_path.startswith(marker) for marker in SERVICE_PROBE_MARKERS):
-        return "service_probe", "medium"
-    if recent_events >= WEB_RATE_THRESHOLD:
-        return "high_request_rate", "medium"
-    if status_code == 404:
-        return "suspicious_404_burst", "medium"
-    if status_code in {401, 403}:
-        return "service_probe", "medium"
-    return "web_request", "low"
 
 
 def fetch_attempt_row(attempt_id: int) -> dict:
@@ -683,60 +595,6 @@ async def apply_auto_blocking(ip_address: str):
     failed_count_60min = db.get_failed_attempts_count(ip_address, minutes=60)
 
     if failed_count_60min >= 10:
-        db.add_ip_block(
-            ip_address,
-            reason="Слишком много неудачных попыток (10+ за час)",
-            duration_minutes=24 * 60,
-            is_permanent=False,
-        )
-        block_record = db.get_blocked_ip(ip_address) or {
-            "ip_address": ip_address,
-            "reason": "10+ ошибок за час",
-            "blocked_until": None,
-            "is_permanent": False,
-        }
-        await manager.broadcast(
-            {
-                "type": "ip_blocked",
-                "data": block_record,
-                "timestamp": datetime.now().isoformat(),
-            }
-        )
-        return "⏱️ IP заблокирован на 24 часа из-за многочисленных ошибок."
-
-    if failed_count_15min >= 3:
-        db.add_ip_block(
-            ip_address,
-            reason="Слишком много неудачных попыток (3+ за 15 мин)",
-            duration_minutes=10,
-            is_permanent=False,
-        )
-        block_record = db.get_blocked_ip(ip_address) or {
-            "ip_address": ip_address,
-            "reason": "3+ ошибки за 15 минут",
-            "blocked_until": None,
-            "is_permanent": False,
-        }
-        await manager.broadcast(
-            {
-                "type": "ip_blocked",
-                "data": block_record,
-                "timestamp": datetime.now().isoformat(),
-            }
-        )
-        return "⏱️ IP заблокирован на 10 минут из-за частых ошибок. Попробуйте позже."
-
-    return None
-
-
-async def apply_auto_blocking(ip_address: str):
-    if not ip_address:
-        return None
-
-    failed_count_15min = db.get_failed_attempts_count(ip_address, minutes=15)
-    failed_count_60min = db.get_failed_attempts_count(ip_address, minutes=60)
-
-    if failed_count_60min >= 10:
         protection = await activate_ip_block(
             ip_address=ip_address,
             reason="Слишком много неудачных попыток (10+ за час)",
@@ -758,33 +616,6 @@ async def apply_auto_blocking(ip_address: str):
 
     return None
 
-
-async def apply_web_protection(ip_address: str, attack_type: str | None) -> dict | None:
-    if not ip_address or not attack_type:
-        return None
-
-    rule = WEB_PROTECTION_RULES.get(attack_type)
-    if not rule:
-        return None
-
-    recent_count = db.get_security_event_count(
-        ip_address,
-        minutes=rule["minutes"],
-        attack_type=attack_type,
-        event_category="web_security",
-    )
-    if recent_count < rule["threshold"]:
-        return None
-
-    attack_label = ATTACK_TYPE_LABELS.get(attack_type, attack_type).lower()
-    message = f"{rule['message']} Тип события: {attack_label}."
-    return await activate_ip_block(
-        ip_address=ip_address,
-        reason=rule["reason"],
-        duration_minutes=rule["duration_minutes"],
-        message=message,
-        rule=attack_type,
-    )
 
 
 class ConnectionManager:
@@ -907,7 +738,6 @@ async def login(request: LoginRequest, http_request: Request):
         failure_context=failure_context,
         account_context=account_context,
         username=request.username,
-        current_ip=client_ip,
         reason=reason,
     )
     geo = await asyncio.to_thread(get_geo_by_ip, client_ip, country_hint)
@@ -972,10 +802,11 @@ async def ingest_security_event(request: SecurityLogIngestRequest):
 
     event_category = str(parsed_event.get("event_category") or "authentication").strip().lower()
 
+    if event_category != "authentication":
+        raise HTTPException(status_code=400, detail="?????????????? ?????? ??????? ???????????")
+
     if normalized_attack_type and normalized_threat_level:
         attack_type, threat_level = normalized_attack_type, normalized_threat_level
-    elif event_category == "web_security":
-        attack_type, threat_level = classify_web_event(parsed_event, client_ip)
     else:
         failure_context = db.get_failure_context(client_ip, minutes=15) if client_ip else {}
         account_context = db.get_account_failure_context(parsed_event.get("username"), minutes=15)
@@ -984,7 +815,6 @@ async def ingest_security_event(request: SecurityLogIngestRequest):
             failure_context=failure_context,
             account_context=account_context,
             username=parsed_event.get("username"),
-            current_ip=client_ip,
             reason=parsed_event.get("reason", ""),
         )
 
@@ -992,34 +822,6 @@ async def ingest_security_event(request: SecurityLogIngestRequest):
         attack_type, threat_level = "brute_force", "high"
 
     event_log_source = parsed_event.get("log_source") or request.log_source or "log_ingest"
-    is_demo_web_event = event_category == "web_security" and (
-        request.ingest_method == "desktop_scenario" or event_log_source == "demo_web"
-    )
-
-    if is_demo_web_event and client_ip:
-        is_blocked, block_reason = db.is_ip_blocked(client_ip)
-        if is_blocked:
-            block_record = db.get_blocked_ip(client_ip) or {}
-            seconds_remaining = block_record.get("seconds_remaining")
-            if seconds_remaining:
-                minutes_remaining = max(1, int(seconds_remaining / 60))
-                block_notice = f"Источник уже находится под защитной блокировкой еще {minutes_remaining} мин."
-            else:
-                block_notice = "Источник уже находится под защитной блокировкой."
-            return {
-                "success": True,
-                "data": None,
-                "blocked_message": block_notice,
-                "suppressed": True,
-                "protection": {
-                    "triggered": False,
-                    "rule": attack_type,
-                    "message": block_notice,
-                    "blocked": True,
-                    "reason": block_record.get("reason") or block_reason,
-                },
-                "timestamp": datetime.now().isoformat(),
-            }
 
     geo = await asyncio.to_thread(get_geo_by_ip, client_ip, None)
     attempt_data = await persist_event_record(
@@ -1049,29 +851,21 @@ async def ingest_security_event(request: SecurityLogIngestRequest):
                 "parser_result": parsed_event.get("metadata", {}),
                 "log_source": parsed_event.get("log_source") or request.log_source,
                 "source_host": parsed_event.get("source_host") or request.source_host,
-                "request_path": parsed_event.get("request_path"),
-                "http_method": parsed_event.get("http_method"),
-                "http_status": parsed_event.get("http_status"),
                 "geo": geo,
             },
         }
     )
 
     block_message = None
-    protection = None
-    if event_category == "authentication" and not parsed_event.get("success"):
+    if not parsed_event.get("success"):
         block_message = await apply_auto_blocking(client_ip)
-    elif event_category == "web_security":
-        protection = await apply_web_protection(client_ip, attack_type)
-        if protection:
-            block_message = protection["message"]
 
     return {
         "success": True,
         "data": attempt_data,
         "blocked_message": block_message,
         "suppressed": False,
-        "protection": protection,
+        "protection": None,
         "timestamp": datetime.now().isoformat(),
     }
 
@@ -1131,17 +925,6 @@ async def get_attempts(
             "minutes": minutes,
             "event_category": (event_category or "").strip() or None,
         },
-        "timestamp": datetime.now().isoformat(),
-    }
-
-
-@app.get("/api/attack-map")
-async def get_attack_map(limit: int = 200):
-    attempts = db.get_geo_attempts(limit)
-    return {
-        "success": True,
-        "data": attempts,
-        "count": len(attempts),
         "timestamp": datetime.now().isoformat(),
     }
 
@@ -1257,7 +1040,6 @@ async def root():
             "event_ingest": "POST /api/events/ingest",
             "stats": "GET /api/stats",
             "attempts": "GET /api/attempts",
-            "attack_map": "GET /api/attack-map",
             "chart_data": "GET /api/chart_data",
             "analytics_summary": "GET /api/analytics/summary",
             "websocket": "WS /ws/monitor",

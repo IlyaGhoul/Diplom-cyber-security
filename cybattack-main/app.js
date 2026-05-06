@@ -72,8 +72,6 @@
 
     const logSourceLabels = {
         api_login: "API авторизации",
-        demo_security: "Демо-журнал безопасности",
-        demo_web: "Демо web-журнал",
         manual_test: "Ручной тест",
         log_ingest: "Импорт журнала",
         windows_security: "Журнал Windows Security",
@@ -93,10 +91,6 @@
         brute_force: "Перебор паролей",
         password_spraying: "Распыление паролей",
         account_enumeration: "Перебор пользователей",
-        path_scanning: "Сканирование путей",
-        suspicious_404_burst: "Всплеск 404",
-        high_request_rate: "Всплеск запросов",
-        service_probe: "Проверка сервисов"
     };
 
     const attackTypeColors = {
@@ -106,19 +100,7 @@
         brute_force: "#f97316",
         password_spraying: "#ec4899",
         account_enumeration: "#8b5cf6",
-        path_scanning: "#f43f5e",
-        suspicious_404_burst: "#fb7185",
-        high_request_rate: "#38bdf8",
-        service_probe: "#a855f7"
     };
-
-    logSourceLabels.nginx_access = "Журнал Nginx access";
-    logSourceLabels.apache_access = "Журнал Apache access";
-    logSourceLabels.web_access = "Веб access log";
-    attackTypeLabels.web_request = "Веб-запрос";
-    attackTypeLabels.account_targeting = "Атака на учетную запись";
-    attackTypeColors.web_request = "#60a5fa";
-    attackTypeColors.account_targeting = "#f97316";
 
     const authenticationAttackTypes = new Set([
         "successful_login",
@@ -127,7 +109,6 @@
         "brute_force",
         "password_spraying",
         "account_enumeration",
-        "account_targeting"
     ]);
 
     const severityLabels = {
@@ -436,11 +417,7 @@
     const formatClientType = (clientType) => clientTypeLabels[clientType] || clientType || "неизвестно";
     const formatAttackTypeLabel = (attackType) => attackTypeLabels[attackType] || attackType || "Событие безопасности";
 
-    const normalizeMonitorAttackType = (attackType) => (
-        String(attackType || "").trim() === "account_targeting"
-            ? "failed_login"
-            : String(attackType || "").trim()
-    );
+    const normalizeMonitorAttackType = (attackType) => String(attackType || "").trim();
 
     const getSeverityKey = (value) => {
         const normalized = String(value || "unknown").toLowerCase();
@@ -534,7 +511,7 @@
             );
         } else {
             setText("signalSourceValue", "География пуста");
-            setText("signalSourceCopy", "Карта атак вынесена отдельно и заполнится после первых координат.");
+            setText("signalSourceCopy", "???????? ???????? ????? ?????? ??????? ???????????.");
         }
     };
 

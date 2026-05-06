@@ -30,7 +30,6 @@
 
 - `GET /api/stats`
 - `GET /api/chart_data`
-- `GET /api/attack-map`
 - `GET /api/analytics/summary`
 - `POST /api/events/ingest`
 
@@ -159,7 +158,7 @@ python3 ./cyber-vis/desktop_app.py
 Чтобы продемонстрировать цепочку дипломной темы "журналы событий -> анализ -> визуализация -> SQLite", в проект добавлен watcher журналов:
 
 ```powershell
-docker compose -f compose.yaml exec -T api python /app/cyber-vis/log_watcher.py --file /app/cyber-vis/demo_security.log --api-base http://127.0.0.1:8000 --log-source demo_security --once
+docker compose -f compose.yaml exec -T api python /app/cyber-vis/log_watcher.py --file /app/cyber-vis/auth.log --api-base http://127.0.0.1:8000 --log-source linux_auth --once
 ```
 
 Что делает этот сценарий:

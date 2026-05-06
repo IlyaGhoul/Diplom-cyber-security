@@ -35,50 +35,43 @@ def geo_stub(ip_address: str, country_hint: str | None = None) -> dict[str, obje
     }
 
 
-class AccessLogParserTests(unittest.TestCase):
-    def test_parse_nginx_access_line(self):
+class AuthLogParserTests(unittest.TestCase):
+    def test_parse_linux_failed_auth_line(self):
         line = (
-            '203.0.113.10 - - [03/May/2026:17:20:00 +0500] '
-            '"GET /.git/config HTTP/1.1" 404 153 "-" "curl/8.7.1"'
+            "May 03 17:20:00 demo-linux sshd[4512]: Failed password for "
+            "ilya from 203.0.113.10 port 51122 ssh2"
         )
 
-        parsed = parse_security_event(line, log_source="nginx_access", source_host="demo-web")
+        parsed = parse_security_event(line, log_source="linux_auth", source_host="demo-linux")
 
         self.assertIsNotNone(parsed)
+        self.assertEqual(parsed["username"], "ilya")
         self.assertEqual(parsed["ip_address"], "203.0.113.10")
-        self.assertEqual(parsed["request_path"], "/.git/config")
-        self.assertEqual(parsed["http_method"], "GET")
-        self.assertEqual(parsed["http_status"], 404)
-        self.assertEqual(parsed["event_category"], "web_security")
-        self.assertEqual(parsed["log_source"], "nginx_access")
-        self.assertEqual(parsed["source_host"], "demo-web")
+        self.assertEqual(parsed["event_category"], "authentication")
+        self.assertEqual(parsed["log_source"], "linux_auth")
+        self.assertEqual(parsed["source_host"], "demo-linux")
+        self.assertFalse(parsed["success"])
 
 
 class DetectionRuleTests(unittest.TestCase):
-    def test_classify_attempt_marks_account_targeting(self):
+    def test_classify_attempt_marks_bruteforce(self):
         attack_type, threat_level = server.classify_attempt(
             False,
             failure_context={
-                "total_failures": 1,
-                "usernames": [],
+                "total_failures": 2,
+                "usernames": ["ilya"],
                 "unknown_user_failures": 0,
             },
             account_context={
-                "total_failures": 4,
-                "unique_ips": 4,
-                "ip_addresses": [
-                    "198.51.100.10",
-                    "198.51.100.11",
-                    "198.51.100.12",
-                    "198.51.100.13",
-                ],
+                "total_failures": 2,
+                "unique_ips": 1,
+                "ip_addresses": ["198.51.100.10"],
             },
             username="ilya",
-            current_ip="198.51.100.14",
             reason="Неверный пароль",
         )
 
-        self.assertEqual(attack_type, "account_targeting")
+        self.assertEqual(attack_type, "brute_force")
         self.assertEqual(threat_level, "high")
 
 
@@ -92,7 +85,7 @@ class DatabaseFilterTests(unittest.TestCase):
                 client_type="test",
                 success=False,
                 reason="Неверный пароль",
-                attack_type="account_targeting",
+                attack_type="brute_force",
                 threat_level="high",
                 log_source="linux_auth",
                 source_host="demo-linux",
@@ -104,36 +97,38 @@ class DatabaseFilterTests(unittest.TestCase):
                 username="admin",
                 ip_address="203.0.113.77",
                 client_type="test",
-                success=False,
-                reason="HTTP GET /remote/login -> 401",
-                attack_type="service_probe",
-                threat_level="medium",
-                log_source="nginx_access",
-                source_host="demo-web",
-                service_name="nginx",
-                event_category="web_security",
-                ingest_method="log_watcher",
+                success=True,
+                reason="Успешная авторизация",
+                attack_type="successful_login",
+                threat_level="low",
+                log_source="api_login",
+                source_host="desktop",
+                service_name="desktop_client",
+                event_category="authentication",
+                ingest_method="api",
             )
 
             filtered = db.get_recent_attempts(
                 limit=10,
                 offset=0,
                 username="ilya",
-                attack_type="account_targeting",
+                attack_type="brute_force",
                 threat_level="high",
                 minutes=60,
+                event_category="authentication",
             )
             total_count = db.get_attempts_count(
                 username="ilya",
-                attack_type="account_targeting",
+                attack_type="brute_force",
                 threat_level="high",
                 minutes=60,
+                event_category="authentication",
             )
 
             self.assertEqual(len(filtered), 1)
             self.assertEqual(total_count, 1)
             self.assertEqual(filtered[0]["username"], "ilya")
-            self.assertEqual(filtered[0]["attack_type"], "account_targeting")
+            self.assertEqual(filtered[0]["attack_type"], "brute_force")
 
 
 class ApiIngestTests(unittest.TestCase):
@@ -152,15 +147,15 @@ class ApiIngestTests(unittest.TestCase):
         server.db = self.original_db
         self.temp_dir.cleanup()
 
-    def test_ingest_access_log_persists_web_event(self):
+    def test_ingest_auth_log_persists_authentication_event(self):
         payload = {
             "raw_message": (
-                '203.0.113.10 - - [03/May/2026:17:20:00 +0500] '
-                '"GET /.git/config HTTP/1.1" 404 153 "-" "curl/8.7.1"'
+                "May 03 17:20:00 demo-linux sshd[4512]: Failed password for "
+                "ilya from 203.0.113.10 port 51122 ssh2"
             ),
-            "log_source": "nginx_access",
-            "source_host": "demo-web",
-            "service_name": "nginx",
+            "log_source": "linux_auth",
+            "source_host": "demo-linux",
+            "service_name": "sshd",
             "ingest_method": "log_watcher",
         }
 
@@ -170,10 +165,10 @@ class ApiIngestTests(unittest.TestCase):
         body = response.json()
         self.assertTrue(body["success"])
         self.assertEqual(body["data"]["ip_address"], "203.0.113.10")
-        self.assertEqual(body["data"]["attack_type"], "path_scanning")
-        self.assertEqual(body["data"]["threat_level"], "high")
-        self.assertEqual(body["data"]["log_source"], "nginx_access")
-        self.assertEqual(body["data"]["source_host"], "demo-web")
+        self.assertEqual(body["data"]["attack_type"], "failed_login")
+        self.assertEqual(body["data"]["threat_level"], "medium")
+        self.assertEqual(body["data"]["log_source"], "linux_auth")
+        self.assertEqual(body["data"]["source_host"], "demo-linux")
         self.assertEqual(body["data"]["ingest_method"], "log_watcher")
 
 

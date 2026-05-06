@@ -14,21 +14,13 @@ for stream in (sys.stdout, sys.stderr):
 
 
 ATTACK_TYPE_LABELS = {
-    "successful_login": "Успешный вход",
-    "failed_login": "Ошибка авторизации",
-    "brute_force": "Перебор паролей",
-    "password_spraying": "Распыление паролей",
-    "account_enumeration": "Перебор пользователей",
-    "suspicious_success": "Подозрительный успешный вход",
-    "path_scanning": "Сканирование путей",
-    "suspicious_404_burst": "Всплеск 404",
-    "high_request_rate": "Всплеск запросов",
-    "service_probe": "Проверка сервисов",
+    "successful_login": "???????? ????",
+    "failed_login": "?????? ???????????",
+    "brute_force": "??????? ???????",
+    "password_spraying": "?????????? ???????",
+    "account_enumeration": "??????? ?????????????",
+    "suspicious_success": "?????????????? ???????? ????",
 }
-
-
-ATTACK_TYPE_LABELS["web_request"] = "Веб-запрос"
-ATTACK_TYPE_LABELS["account_targeting"] = "Атака на учетную запись"
 
 
 class LoginDatabase:
@@ -311,44 +303,6 @@ class LoginDatabase:
             )
             row = cursor.fetchone()
             return row[0] if row else 0
-
-    def get_geo_attempts(self, limit=200):
-        with self._connect() as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                """
-                SELECT
-                    id,
-                    username,
-                    ip_address,
-                    country,
-                    city,
-                    latitude,
-                    longitude,
-                    client_type,
-                    success,
-                    reason,
-                    attack_type,
-                    threat_level,
-                    attempt_time,
-                    log_source,
-                    source_host,
-                    service_name,
-                    event_category,
-                    event_id
-                FROM login_attempts
-                WHERE
-                    (latitude IS NOT NULL AND longitude IS NOT NULL)
-                    OR (
-                        country IS NOT NULL
-                        AND TRIM(country) NOT IN ('', 'Локальное', 'Неизвестно', 'Спорная геопривязка')
-                    )
-                ORDER BY attempt_time DESC
-                LIMIT ?
-                """,
-                (limit,),
-            )
-            return [dict(row) for row in cursor.fetchall()]
 
     def get_attempts_missing_enrichment(self, limit=500):
         with self._connect() as conn:
@@ -799,48 +753,6 @@ class LoginDatabase:
                 "unique_ips": row[1] or 0,
                 "ip_addresses": ip_addresses,
             }
-
-    def get_security_event_count(
-        self,
-        ip_address: str,
-        minutes: int = 15,
-        attack_type: str | None = None,
-        event_category: str | None = None,
-    ) -> int:
-        if not ip_address:
-            return 0
-
-        time_threshold_iso = (datetime.now() - timedelta(minutes=minutes)).isoformat()
-        clauses = [
-            "ip_address = ?",
-            "attempt_time >= ?",
-        ]
-        values: list[object] = [ip_address, time_threshold_iso]
-
-        normalized_attack_type = (attack_type or "").strip()
-        if normalized_attack_type:
-            clauses.append("COALESCE(attack_type, '') = ?")
-            values.append(normalized_attack_type)
-
-        normalized_event_category = (event_category or "").strip().lower()
-        if normalized_event_category:
-            clauses.append("LOWER(COALESCE(event_category, '')) = ?")
-            values.append(normalized_event_category)
-
-        where_sql = " AND ".join(clauses)
-
-        with self._connect() as conn:
-            cursor = conn.cursor()
-            cursor.execute(
-                f"""
-                SELECT COUNT(*)
-                FROM login_attempts
-                WHERE {where_sql}
-                """,
-                values,
-            )
-            result = cursor.fetchone()
-            return result[0] if result else 0
 
     def add_ip_block(self, ip_address: str, reason: str, duration_minutes: int = None, is_permanent: bool = False) -> bool:
         blocked_until = None

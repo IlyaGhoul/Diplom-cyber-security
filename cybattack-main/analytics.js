@@ -115,8 +115,6 @@
     const formatLogSource = (value) => {
         const labels = {
             api_login: "API авторизации",
-            demo_security: "Демо-журнал",
-            demo_web: "Демо web-журнал",
             manual_test: "Ручной тест",
             log_ingest: "Импорт журнала",
             windows_security: "Windows Security",
