@@ -4,17 +4,15 @@
 
 ## Рекомендуемая схема развертывания
 
-- фронтенд на GitHub Pages
-- FastAPI + SQLite на удаленном Windows-сервере
-- Caddy на том же сервере для HTTPS и WSS
+- FastAPI + SQLite на сервере или локальном ПК
+- Caddy на том же узле для HTTPS, WSS и раздачи web-интерфейса
+- web-интерфейс и API работают вместе в одном развертывании
 
 Для локального запуска в домашней или офисной сети в репозитории также есть HTTP-профиль с автоматическим определением LAN IP.
 
 ## Архитектура
 
-- GitHub Pages отдает дашборд по `https://`
-- backend тоже должен быть доступен по `https://`
-- `Caddy` завершает TLS для `api.<ваш-домен>` и проксирует запросы в FastAPI внутри Docker
+- `Caddy` завершает TLS для `api.<ваш-домен>`, отдает статический frontend и проксирует API/WebSocket в FastAPI внутри Docker
 - SQLite хранится в Docker volume `sqlite_data`
 - строки журналов безопасности можно отправлять через `POST /api/events/ingest`
 - события журналов классифицируются по типам атак: `failed_login`, `brute_force`, `password_spraying`, `account_enumeration`
@@ -22,7 +20,7 @@
 
 Внешние адреса:
 
-- фронтенд: `https://<github-pages-site>`
+- web-интерфейс: `https://api.<ваш-домен>/index.html`
 - API: `https://api.<ваш-домен>/`
 - WebSocket: `wss://api.<ваш-домен>/ws/monitor`
 
@@ -33,7 +31,7 @@
 - `GET /api/analytics/summary`
 - `POST /api/events/ingest`
 
-Одного статического IP для GitHub Pages недостаточно. Браузеру нужен HTTPS-домен вида `https://api.cybattack.ru/`, а не сырой `http://<ip>`.
+Для нормальной работы браузеру нужен HTTPS-домен вида `https://api.cybattack.ru/`, а не сырой `http://<ip>`.
 
 ## Прямой запуск в локальной сети
 
@@ -121,21 +119,10 @@ docker compose -f compose.yaml -f compose.caddy.yaml logs --tail=100 api
 ```
 
 6. Проверить в браузере:
+   `https://api.cybattack.ru/index.html`
    `https://api.cybattack.ru/docs`
 
 Если страница открывается, HTTPS и reverse proxy работают.
-
-## Фронтенд на GitHub Pages
-
-GitHub Pages должен ссылаться на HTTPS-домен API, а не на сырой IP.
-
-Обновить адреса API во фронтенде:
-
-```powershell
-python update_api_urls.py https://api.cybattack.ru/ "D:\path\to\cybattack.ru.github.io"
-```
-
-После этого закоммитить и запушить изменения во фронтенд-репозиторий.
 
 ## Desktop-клиент
 
@@ -173,5 +160,5 @@ docker compose -f compose.yaml exec -T api python /app/cyber-vis/log_watcher.py 
 
 - `compose.caddy.yaml` и `Caddyfile` уже содержат конфигурацию TLS-прокси для этой схемы
 - в домашних и офисных сетях сервер обычно работает на локальном адресе вида `192.168.x.x`, а выход в интернет делает роутер
-- временная директория `site/` не участвует в схеме GitHub Pages
+- frontend из каталога `cybattack-main/` публикуется вместе с сервером через Caddy
 - внешние браузерные клиенты должны использовать HTTPS-домен, а не `http://<server-ip>:8000`
