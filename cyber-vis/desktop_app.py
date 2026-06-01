@@ -8,13 +8,33 @@ from datetime import datetime
 from pathlib import Path
 
 import requests
-from PyQt6 import QtCore, QtGui, QtWidgets
-
 from loginui import Ui_MainWindow
+from qt_compat import (
+    ALIGN_BOTTOM,
+    ALIGN_CENTER,
+    ALIGN_LEFT,
+    ALIGN_VCENTER,
+    BRUSH_NO,
+    CURSOR_POINTING_HAND,
+    LINEEDIT_ECHO_PASSWORD,
+    PEN_NO,
+    QT_API,
+    QtCore,
+    QtGui,
+    QtWidgets,
+    RENDER_ANTIALIASING,
+    SIZEPOLICY_EXPANDING,
+    SIZEPOLICY_PREFERRED,
+    WA_STYLED_BACKGROUND,
+    WA_TRANSLUCENT_BACKGROUND,
+    app_exec,
+)
 
 DEFAULT_API_BASE = "https://api.cybattack.ru"
-WINDOW_WIDTH = 1080
-WINDOW_HEIGHT = 700
+WINDOW_WIDTH = 1220
+WINDOW_HEIGHT = 820
+WINDOW_MIN_WIDTH = 1040
+WINDOW_MIN_HEIGHT = 720
 STATUS_MESSAGE_DURATION_MS = 6000
 
 
@@ -60,14 +80,15 @@ logging.basicConfig(
     handlers=[LOG_HANDLER],
 )
 logger = logging.getLogger(__name__)
+logger.debug("Using Qt binding: %s", QT_API)
 
 
 class SignalPreviewWidget(QtWidgets.QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.phase = 0
-        self.setMinimumHeight(272)
-        self.setAttribute(QtCore.Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setMinimumHeight(304)
+        self.setAttribute(WA_TRANSLUCENT_BACKGROUND)
 
         self.animation_timer = QtCore.QTimer(self)
         self.animation_timer.timeout.connect(self.advance_phase)
@@ -79,7 +100,7 @@ class SignalPreviewWidget(QtWidgets.QWidget):
 
     def paintEvent(self, event) -> None:
         painter = QtGui.QPainter(self)
-        painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(RENDER_ANTIALIASING)
         rect = QtCore.QRectF(self.rect()).adjusted(6, 6, -6, -6)
 
         panel_gradient = QtGui.QLinearGradient(rect.topLeft(), rect.bottomRight())
@@ -92,7 +113,7 @@ class SignalPreviewWidget(QtWidgets.QWidget):
         center = QtCore.QPointF(rect.center().x() - 8, rect.center().y() - 2)
         base_radius = min(rect.width(), rect.height()) * 0.26
 
-        painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        painter.setBrush(BRUSH_NO)
         for index in range(4):
             ring_radius = base_radius * (0.48 + index * 0.2)
             ring_rect = QtCore.QRectF(
@@ -121,7 +142,7 @@ class SignalPreviewWidget(QtWidgets.QWidget):
             (0.58, 218, QtGui.QColor(255, 110, 136)),
             (0.82, 302, QtGui.QColor(255, 196, 87)),
         ]
-        painter.setPen(QtCore.Qt.PenStyle.NoPen)
+        painter.setPen(PEN_NO)
         for idx, (distance, angle, color) in enumerate(pulse_points):
             radians = math.radians(angle + self.phase * (0.7 + idx * 0.04))
             pulse = 1.0 + 0.16 * math.sin(math.radians(self.phase * 2 + idx * 54))
@@ -159,13 +180,13 @@ class SignalPreviewWidget(QtWidgets.QWidget):
 
         core_color = QtGui.QColor(84, 222, 255, 86)
         painter.setBrush(core_color)
-        painter.setPen(QtCore.Qt.PenStyle.NoPen)
+        painter.setPen(PEN_NO)
         painter.drawEllipse(QtCore.QRectF(center.x() - 14, center.y() - 14, 28, 28))
         painter.setBrush(QtGui.QColor(120, 233, 255, 220))
         painter.drawEllipse(QtCore.QRectF(center.x() - 5, center.y() - 5, 10, 10))
 
         painter.setPen(QtGui.QPen(QtGui.QColor(155, 198, 255, 215), 1))
-        painter.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+        painter.setBrush(BRUSH_NO)
         painter.drawRoundedRect(rect.adjusted(18, 18, -18, -18), 26, 26)
 
 
@@ -193,60 +214,66 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
 
     def configure_window(self) -> None:
         self.resize(WINDOW_WIDTH, WINDOW_HEIGHT)
-        self.setFixedSize(WINDOW_WIDTH, WINDOW_HEIGHT)
+        self.setMinimumSize(WINDOW_MIN_WIDTH, WINDOW_MIN_HEIGHT)
         self.setWindowTitle("Cyber Vis Desktop")
-        self.centralwidget.setAttribute(QtCore.Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.centralwidget.setAttribute(WA_STYLED_BACKGROUND, True)
         self.menubar.hide()
         self.statusbar.hide()
 
     def build_visual_layout(self) -> None:
         main_layout = QtWidgets.QHBoxLayout(self.centralwidget)
-        main_layout.setContentsMargins(34, 30, 34, 30)
-        main_layout.setSpacing(24)
+        main_layout.setContentsMargins(38, 34, 38, 34)
+        main_layout.setSpacing(28)
 
         art_panel = QtWidgets.QFrame(self.centralwidget)
         art_panel.setObjectName("artPanel")
-        art_panel.setFixedWidth(390)
-        art_panel.setAttribute(QtCore.Qt.WidgetAttribute.WA_StyledBackground, True)
+        art_panel.setMinimumWidth(360)
+        art_panel.setMaximumWidth(470)
+        art_panel.setSizePolicy(SIZEPOLICY_PREFERRED, SIZEPOLICY_EXPANDING)
+        art_panel.setAttribute(WA_STYLED_BACKGROUND, True)
 
         auth_panel = QtWidgets.QFrame(self.centralwidget)
         auth_panel.setObjectName("authPanel")
-        auth_panel.setAttribute(QtCore.Qt.WidgetAttribute.WA_StyledBackground, True)
+        auth_panel.setSizePolicy(SIZEPOLICY_EXPANDING, SIZEPOLICY_EXPANDING)
+        auth_panel.setAttribute(WA_STYLED_BACKGROUND, True)
 
         main_layout.addWidget(art_panel)
         main_layout.addWidget(auth_panel, 1)
+        main_layout.setStretch(0, 4)
+        main_layout.setStretch(1, 7)
 
         self.apply_shadow(art_panel, QtGui.QColor(16, 36, 82, 72), 34, 0, 18)
         self.apply_shadow(auth_panel, QtGui.QColor(16, 36, 82, 72), 38, 0, 22)
 
         art_layout = QtWidgets.QVBoxLayout(art_panel)
-        art_layout.setContentsMargins(28, 28, 28, 28)
-        art_layout.setSpacing(20)
+        art_layout.setContentsMargins(30, 30, 30, 30)
+        art_layout.setSpacing(22)
 
         art_badge = QtWidgets.QLabel("CYBER VIS / DESKTOP", art_panel)
         art_badge.setObjectName("artBadge")
 
-        art_title = QtWidgets.QLabel("Локальный клиент\nи демонстрационные сценарии", art_panel)
+        art_title = QtWidgets.QLabel("Клиент для\nотправки событий", art_panel)
         art_title.setObjectName("artTitle")
-        art_title.setText("Локальный клиент\nотправки событий")
+        art_title.setText("Клиент для\nотправки событий")
+        art_title.setWordWrap(True)
 
         preview = SignalPreviewWidget(art_panel)
         preview.setObjectName("signalPreview")
         preview.setSizePolicy(
-            QtWidgets.QSizePolicy.Policy.Expanding,
-            QtWidgets.QSizePolicy.Policy.Expanding,
+            SIZEPOLICY_EXPANDING,
+            SIZEPOLICY_EXPANDING,
         )
 
         endpoint_frame = QtWidgets.QFrame(art_panel)
         endpoint_frame.setObjectName("endpointFrame")
-        endpoint_frame.setMinimumHeight(112)
+        endpoint_frame.setMinimumHeight(128)
         endpoint_layout = QtWidgets.QVBoxLayout(endpoint_frame)
         endpoint_layout.setContentsMargins(22, 18, 22, 18)
         endpoint_layout.setSpacing(8)
 
         endpoint_value = QtWidgets.QLabel(self.api_base.replace("https://", "").replace("http://", ""), endpoint_frame)
         endpoint_value.setObjectName("endpointValue")
-        endpoint_value.setAlignment(QtCore.Qt.AlignmentFlag.AlignCenter)
+        endpoint_value.setAlignment(ALIGN_CENTER)
         endpoint_value.setWordWrap(True)
 
         endpoint_layout.addWidget(endpoint_value)
@@ -257,16 +284,16 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
         art_layout.addWidget(endpoint_frame)
 
         auth_layout = QtWidgets.QVBoxLayout(auth_panel)
-        auth_layout.setContentsMargins(34, 34, 34, 34)
-        auth_layout.setSpacing(16)
+        auth_layout.setContentsMargins(38, 38, 38, 38)
+        auth_layout.setSpacing(18)
 
         form_badge = QtWidgets.QLabel("УПРАВЛЕНИЕ ПОТОКОМ", auth_panel)
         form_badge.setObjectName("formBadge")
 
         self.label.setParent(auth_panel)
         self.label.setObjectName("formTitle")
-        self.label.setText("Авторизация оператора")
-        self.label.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignVCenter)
+        self.label.setText("Авторизация")
+        self.label.setAlignment(ALIGN_LEFT | ALIGN_VCENTER)
 
         subtitle = QtWidgets.QLabel(
             "Отправьте событие входа или запустите готовый сценарий для демонстрации работы Cyber Vis.",
@@ -279,7 +306,7 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
         self.label_2.setParent(auth_panel)
         self.label_2.setObjectName("fieldCaption")
         self.label_2.setText("Логин")
-        self.label_2.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignBottom)
+        self.label_2.setAlignment(ALIGN_LEFT | ALIGN_BOTTOM)
 
         self.lineEdit.setParent(auth_panel)
         self.lineEdit.setObjectName("fieldInput")
@@ -289,12 +316,12 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
         self.label_3.setParent(auth_panel)
         self.label_3.setObjectName("fieldCaption")
         self.label_3.setText("Пароль")
-        self.label_3.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignBottom)
+        self.label_3.setAlignment(ALIGN_LEFT | ALIGN_BOTTOM)
 
         self.lineEdit_2.setParent(auth_panel)
         self.lineEdit_2.setObjectName("fieldInput")
         self.lineEdit_2.setPlaceholderText("Введите пароль")
-        self.lineEdit_2.setEchoMode(QtWidgets.QLineEdit.EchoMode.Password)
+        self.lineEdit_2.setEchoMode(LINEEDIT_ECHO_PASSWORD)
 
         credentials_note = QtWidgets.QLabel(
             "Кнопка входа отправляет событие авторизации, а сценарии ниже имитируют веб-активность для панели и аналитики.",
@@ -308,9 +335,10 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
         self.statusFrame = QtWidgets.QFrame(auth_panel)
         self.statusFrame.setObjectName("statusFrame")
         self.statusFrame.setProperty("state", "idle")
-        self.statusFrame.setAttribute(QtCore.Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.statusFrame.setAttribute(WA_STYLED_BACKGROUND, True)
         status_layout = QtWidgets.QHBoxLayout(self.statusFrame)
-        status_layout.setContentsMargins(18, 14, 18, 14)
+        self.statusFrame.setMinimumHeight(78)
+        status_layout.setContentsMargins(20, 16, 20, 16)
         status_layout.setSpacing(10)
 
         self.statusLabel = QtWidgets.QLabel(self.statusFrame)
@@ -319,17 +347,17 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
         status_layout.addWidget(self.statusLabel)
 
         button_row = QtWidgets.QHBoxLayout()
-        button_row.setSpacing(14)
+        button_row.setSpacing(16)
 
         self.pushButton.setParent(auth_panel)
         self.pushButton.setObjectName("primaryButton")
         self.pushButton.setText("Отправить вход")
-        self.pushButton.setCursor(QtGui.QCursor(QtCore.Qt.CursorShape.PointingHandCursor))
+        self.pushButton.setCursor(QtGui.QCursor(CURSOR_POINTING_HAND))
 
         self.pushButton_2.setParent(auth_panel)
         self.pushButton_2.setObjectName("secondaryButton")
         self.pushButton_2.setText("Закрыть")
-        self.pushButton_2.setCursor(QtGui.QCursor(QtCore.Qt.CursorShape.PointingHandCursor))
+        self.pushButton_2.setCursor(QtGui.QCursor(CURSOR_POINTING_HAND))
 
         button_row.addWidget(self.pushButton, 2)
         button_row.addWidget(self.pushButton_2, 1)
@@ -373,19 +401,19 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
             }
             QLabel#artBadge, QLabel#formBadge {
                 color: #86d5ff;
-                font-size: 11px;
+                font-size: 12px;
                 font-weight: 700;
-                letter-spacing: 1.8px;
+                letter-spacing: 1.9px;
             }
             QLabel#artTitle {
                 color: #f6fbff;
-                font-size: 30px;
+                font-size: 34px;
                 font-weight: 700;
-                line-height: 1.12;
+                line-height: 1.14;
             }
             QLabel#formSubtitle, QLabel#credentialsNote {
                 color: rgba(214, 228, 248, 0.82);
-                font-size: 14px;
+                font-size: 16px;
                 line-height: 1.45;
             }
             QFrame#endpointFrame {
@@ -395,29 +423,29 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
             }
             QLabel#endpointValue {
                 color: #f3f8ff;
-                font-size: 20px;
+                font-size: 24px;
                 font-weight: 700;
             }
             QLabel#formTitle {
                 color: #f7fbff;
-                font-size: 34px;
+                font-size: 40px;
                 font-weight: 700;
                 padding: 0;
             }
             QLabel#fieldCaption {
                 color: #d5e8ff;
-                font-size: 14px;
+                font-size: 16px;
                 font-weight: 600;
                 padding-left: 2px;
             }
             QLineEdit#fieldInput {
-                min-height: 58px;
-                padding: 0 18px;
-                border-radius: 18px;
+                min-height: 64px;
+                padding: 0 20px;
+                border-radius: 20px;
                 border: 1px solid rgba(126, 164, 255, 0.18);
                 background: rgba(5, 12, 25, 0.72);
                 color: #f3f8ff;
-                font-size: 16px;
+                font-size: 18px;
                 selection-background-color: rgba(76, 146, 255, 0.65);
             }
             QLineEdit#fieldInput:focus {
@@ -450,15 +478,15 @@ class SimpleAuthSender(QtWidgets.QMainWindow, Ui_MainWindow):
             }
             QLabel#statusLabel {
                 color: #ecf5ff;
-                font-size: 14px;
+                font-size: 16px;
                 font-weight: 600;
             }
             QPushButton {
-                min-height: 58px;
-                border-radius: 18px;
-                font-size: 16px;
+                min-height: 64px;
+                border-radius: 20px;
+                font-size: 18px;
                 font-weight: 700;
-                padding: 0 24px;
+                padding: 0 26px;
             }
             QPushButton#primaryButton {
                 color: #ffffff;
@@ -663,7 +691,7 @@ if __name__ == "__main__":
     window.show()
 
     try:
-        exit_code = app.exec()
+        exit_code = app_exec(app)
         logger.info("Приложение завершено с кодом: %s", exit_code)
         sys.exit(exit_code)
     except KeyboardInterrupt:

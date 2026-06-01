@@ -6,6 +6,7 @@
     const params = new URLSearchParams(location.search);
     const requestedMetric = params.get("metric") || "total_attempts";
     const numberFormat = new Intl.NumberFormat("ru-RU");
+    const displayTimeZone = "Asia/Yekaterinburg";
 
     const byId = (id) => document.getElementById(id);
 
@@ -30,7 +31,15 @@
             return "---";
         }
         const parsed = new Date(value);
-        return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString("ru-RU");
+        return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString("ru-RU", {
+            timeZone: displayTimeZone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+        });
     };
 
     const isSuccessful = (attempt) => (
@@ -59,7 +68,6 @@
     const formatAttackTypeLabel = (value) => {
         const labels = {
             successful_login: "Успешный вход",
-            suspicious_success: "Подозрительный успешный вход",
             failed_login: "Ошибка авторизации",
             brute_force: "Перебор паролей",
             password_spraying: "Распыление паролей",
@@ -726,7 +734,15 @@
         setText("primaryDescription", primary.description);
         setText("secondaryTitle", secondary.title);
         setText("secondaryDescription", secondary.description);
-        setText("detailLastUpdate", new Date().toLocaleString("ru-RU"));
+        setText("detailLastUpdate", new Date().toLocaleString("ru-RU", {
+            timeZone: displayTimeZone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            minute: "2-digit",
+            second: "2-digit",
+        }));
         setText("metricNote", config.note);
 
         renderSupportGrid(config.support(data));

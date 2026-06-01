@@ -2,6 +2,7 @@
     const apiBase = typeof window.CYBER_VIS_API_BASE !== "undefined"
         ? window.CYBER_VIS_API_BASE.replace(/\/$/, "")
         : `${location.protocol}//${location.host}`;
+    const displayTimeZone = "Asia/Yekaterinburg";
 
     const byId = (id) => document.getElementById(id);
 
@@ -82,7 +83,15 @@
             setStatus("online", "Сервер доступен");
             setText("summaryHint", buildSummaryHint(payload.data || {}));
             updateOverviewTelemetry(payload.data || {}, true);
-            setText("lastUpdate", new Date().toLocaleString("ru-RU"));
+            setText("lastUpdate", new Date().toLocaleString("ru-RU", {
+                timeZone: displayTimeZone,
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+            }));
         } catch (error) {
             console.error("Ошибка загрузки сводки:", error);
             setStatus("offline", "Сервер недоступен");

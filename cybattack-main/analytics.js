@@ -11,6 +11,17 @@
     const numberFormat = new Intl.NumberFormat("ru-RU");
     const charts = new Map();
     const maxRealtimeAttempts = 180;
+    const displayTimeZone = "Asia/Yekaterinburg";
+    const zonedPartsFormatter = new Intl.DateTimeFormat("en-CA", {
+        timeZone: displayTimeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+    });
 
     let ws = null;
     let reconnectTimer = null;
@@ -37,11 +48,13 @@
         }
 
         return parsed.toLocaleString("ru-RU", {
+            timeZone: displayTimeZone,
             day: "2-digit",
             month: "2-digit",
             year: "numeric",
             hour: "2-digit",
             minute: "2-digit",
+            second: "2-digit",
         });
     };
 
@@ -52,24 +65,48 @@
         }
 
         return parsed.toLocaleDateString("ru-RU", {
+            timeZone: displayTimeZone,
             day: "2-digit",
             month: "short",
         });
+    };
+
+    const getZoneParts = (value) => {
+        const parsed = value instanceof Date ? value : new Date(value);
+        if (Number.isNaN(parsed.getTime())) {
+            return null;
+        }
+
+        const parts = Object.fromEntries(
+            zonedPartsFormatter
+                .formatToParts(parsed)
+                .filter((part) => part.type !== "literal")
+                .map((part) => [part.type, part.value])
+        );
+
+        return {
+            year: parts.year,
+            month: parts.month,
+            day: parts.day,
+            hour: parts.hour,
+            minute: parts.minute,
+            second: parts.second,
+        };
     };
 
     const formatHour = (hour) => `${String(hour).padStart(2, "0")}:00`;
 
     const formatHourBand = (hour) => `${formatHour(hour)}–${formatHour((hour + 1) % 24)}`;
 
-    const startOfHour = (date) => {
-        const bucket = new Date(date);
-        bucket.setMinutes(0, 0, 0);
-        return bucket;
-    };
-
     const formatHourRange = (date) => {
-        const start = startOfHour(date);
-        return `${start.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}–${new Date(start.getTime() + 60 * 60 * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`;
+        const parts = getZoneParts(date);
+        if (!parts) {
+            return "нет данных";
+        }
+
+        const startHour = Number(parts.hour);
+        const endHour = (startHour + 1) % 24;
+        return `${String(startHour).padStart(2, "0")}:00–${String(endHour).padStart(2, "0")}:00`;
     };
 
     const compactLabel = (value, limit = 20) => {
@@ -245,9 +282,15 @@
                 return;
             }
 
-            const key = startOfHour(parsed).toISOString();
+            const parts = getZoneParts(parsed);
+            if (!parts) {
+                return;
+            }
+
+            const key = `${parts.year}-${parts.month}-${parts.day}T${parts.hour}`;
             const item = buckets.get(key) || {
-                date: startOfHour(parsed),
+                key,
+                date: parsed,
                 total: 0,
                 failed: 0,
             };
@@ -257,10 +300,11 @@
             buckets.set(key, item);
         });
 
-        const ordered = [...buckets.values()].sort((left, right) => left.date.getTime() - right.date.getTime());
+        const ordered = [...buckets.values()].sort((left, right) => left.key.localeCompare(right.key));
         return {
             items: ordered,
             labels: ordered.map((item) => item.date.toLocaleString("ru-RU", {
+                timeZone: displayTimeZone,
                 day: "2-digit",
                 month: "short",
                 hour: "2-digit",
@@ -281,10 +325,15 @@
                 return;
             }
 
-            const bucketDate = new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
-            const key = bucketDate.toISOString();
+            const parts = getZoneParts(parsed);
+            if (!parts) {
+                return;
+            }
+
+            const key = `${parts.year}-${parts.month}-${parts.day}`;
             const item = buckets.get(key) || {
-                date: bucketDate,
+                key,
+                date: parsed,
                 total: 0,
                 high: 0,
             };
@@ -294,7 +343,7 @@
             buckets.set(key, item);
         });
 
-        const ordered = [...buckets.values()].sort((left, right) => left.date.getTime() - right.date.getTime());
+        const ordered = [...buckets.values()].sort((left, right) => left.key.localeCompare(right.key));
         return {
             items: ordered,
             labels: ordered.map((item) => formatShortDate(item.date)),
@@ -337,7 +386,12 @@
                 return;
             }
 
-            items[parsed.getHours()].count += 1;
+            const parts = getZoneParts(parsed);
+            if (!parts) {
+                return;
+            }
+
+            items[Number(parts.hour)].count += 1;
         });
 
         const peak = pickTopItem(items, "count");
@@ -418,7 +472,7 @@
         return {
             current,
             previous,
-            currentRange: `${currentStart.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}–${latestDate.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" })}`,
+            currentRange: `${currentStart.toLocaleTimeString("ru-RU", { timeZone: displayTimeZone, hour: "2-digit", minute: "2-digit" })}–${latestDate.toLocaleTimeString("ru-RU", { timeZone: displayTimeZone, hour: "2-digit", minute: "2-digit" })}`,
         };
     };
 

@@ -2,7 +2,9 @@ import json
 import os
 import sqlite3
 import sys
-from datetime import datetime, timedelta
+from datetime import timedelta
+
+from time_utils import app_now, app_now_iso, normalize_timestamp, parse_app_datetime
 
 
 for stream in (sys.stdout, sys.stderr):
@@ -19,7 +21,6 @@ ATTACK_TYPE_LABELS = {
     "brute_force": "??????? ???????",
     "password_spraying": "?????????? ???????",
     "account_enumeration": "??????? ?????????????",
-    "suspicious_success": "?????????????? ???????? ????",
 }
 
 
@@ -29,6 +30,7 @@ class LoginDatabase:
     def __init__(self, db_path=None):
         self.db_path = db_path or os.environ.get("CYBER_VIS_DB_PATH") or "login_attempts.db"
         self.init_database()
+        self.normalize_legacy_timestamps()
 
     def _connect(self):
         conn = sqlite3.connect(self.db_path)
@@ -112,6 +114,42 @@ class LoginDatabase:
 
             conn.commit()
 
+    def normalize_legacy_timestamps(self):
+        with self._connect() as conn:
+            cursor = conn.cursor()
+
+            cursor.execute(
+                """
+                UPDATE login_attempts
+                SET attempt_time = attempt_time || '+05:00'
+                WHERE attempt_time IS NOT NULL
+                  AND attempt_time != ''
+                  AND substr(attempt_time, -6, 1) NOT IN ('+', '-')
+                """
+            )
+
+            cursor.execute(
+                """
+                UPDATE ip_blocks
+                SET blocked_until = blocked_until || '+05:00'
+                WHERE blocked_until IS NOT NULL
+                  AND blocked_until != ''
+                  AND substr(blocked_until, -6, 1) NOT IN ('+', '-')
+                """
+            )
+
+            cursor.execute(
+                """
+                UPDATE ip_blocks
+                SET created_at = created_at || '+05:00'
+                WHERE created_at IS NOT NULL
+                  AND created_at != ''
+                  AND substr(created_at, -6, 1) NOT IN ('+', '-')
+                """
+            )
+
+            conn.commit()
+
     def add_attempt(
         self,
         username,
@@ -138,7 +176,7 @@ class LoginDatabase:
     ):
         with self._connect() as conn:
             cursor = conn.cursor()
-            current_time = attempt_time or datetime.now().isoformat()
+            current_time = normalize_timestamp(attempt_time, fallback_to_now=True)
             cursor.execute(
                 """
                 INSERT INTO login_attempts (
@@ -237,7 +275,7 @@ class LoginDatabase:
                 safe_minutes = None
 
             if safe_minutes is not None:
-                threshold = (datetime.now() - timedelta(minutes=safe_minutes)).isoformat()
+                threshold = (app_now() - timedelta(minutes=safe_minutes)).isoformat()
                 clauses.append("attempt_time >= ?")
                 values.append(threshold)
 
@@ -270,7 +308,7 @@ class LoginDatabase:
                 SELECT *
                 FROM login_attempts
                 {where_sql}
-                ORDER BY attempt_time DESC
+                ORDER BY attempt_time DESC, id DESC
                 LIMIT ?
                 OFFSET ?
                 """,
@@ -367,7 +405,7 @@ class LoginDatabase:
             return cursor.rowcount > 0
 
     def get_failed_attempts_before(self, ip_address: str, attempt_time: str, minutes: int = 15) -> int:
-        current_time = datetime.fromisoformat(attempt_time)
+        current_time = parse_app_datetime(attempt_time) or app_now()
         time_threshold_iso = (current_time - timedelta(minutes=minutes)).isoformat()
 
         with self._connect() as conn:
@@ -415,36 +453,39 @@ class LoginDatabase:
             )
             row = cursor.fetchone()
 
-            last_hour_where = f"{where_sql}{' AND' if where_sql else ' WHERE'} datetime(attempt_time) > datetime('now', '-1 hour')"
+            last_hour_threshold = (app_now() - timedelta(hours=1)).isoformat()
+            last_hour_where = f"{where_sql}{' AND' if where_sql else ' WHERE'} attempt_time > ?"
             cursor.execute(
                 f"""
                 SELECT COUNT(*)
                 FROM login_attempts
                 {last_hour_where}
                 """,
-                values,
+                (*values, last_hour_threshold),
             )
             last_hour = cursor.fetchone()[0]
 
-            last_30_where = f"{where_sql}{' AND' if where_sql else ' WHERE'} datetime(attempt_time) > datetime('now', '-30 minutes')"
+            last_30_threshold = (app_now() - timedelta(minutes=30)).isoformat()
+            last_30_where = f"{where_sql}{' AND' if where_sql else ' WHERE'} attempt_time > ?"
             cursor.execute(
                 f"""
                 SELECT COUNT(*)
                 FROM login_attempts
                 {last_30_where}
                 """,
-                values,
+                (*values, last_30_threshold),
             )
             last_30_min = cursor.fetchone()[0]
 
-            last_10_where = f"{where_sql}{' AND' if where_sql else ' WHERE'} datetime(attempt_time) > datetime('now', '-10 minutes')"
+            last_10_threshold = (app_now() - timedelta(minutes=10)).isoformat()
+            last_10_where = f"{where_sql}{' AND' if where_sql else ' WHERE'} attempt_time > ?"
             cursor.execute(
                 f"""
                 SELECT COUNT(*)
                 FROM login_attempts
                 {last_10_where}
                 """,
-                values,
+                (*values, last_10_threshold),
             )
             last_10_min = cursor.fetchone()[0]
 
@@ -460,7 +501,7 @@ class LoginDatabase:
                 "last_hour": last_hour,
                 "last_30_min": last_30_min,
                 "last_10_min": last_10_min,
-                "timestamp": datetime.now().isoformat(),
+                "timestamp": app_now_iso(),
             }
 
     def get_attack_type_breakdown(self, event_category: str | None = None):
@@ -598,13 +639,16 @@ class LoginDatabase:
             )
             return [dict(row) for row in cursor.fetchall()]
 
-    def get_top_attacker_ips(self, limit: int = 10, event_category: str | None = None):
+    def get_top_attacker_ips(self, limit: int | None = None, event_category: str | None = None):
         where_clauses = ["COALESCE(TRIM(ip_address), '') <> ''"]
         values: list[object] = []
         normalized_event_category = (event_category or "").strip().lower()
         if normalized_event_category:
             where_clauses.append("LOWER(COALESCE(event_category, '')) = ?")
             values.append(normalized_event_category)
+
+        normalized_limit = None if limit is None or int(limit) <= 0 else int(limit)
+        limit_sql = "LIMIT ?" if normalized_limit is not None else ""
 
         with self._connect() as conn:
             cursor = conn.cursor()
@@ -623,19 +667,22 @@ class LoginDatabase:
                 WHERE {" AND ".join(where_clauses)}
                 GROUP BY ip_address, country, city
                 ORDER BY failed_events DESC, high_severity_events DESC, total_events DESC, last_seen DESC
-                LIMIT ?
+                {limit_sql}
                 """,
-                (*values, limit),
+                (*values, normalized_limit) if normalized_limit is not None else tuple(values),
             )
             return [dict(row) for row in cursor.fetchall()]
 
-    def get_top_targeted_accounts(self, limit: int = 10, event_category: str | None = None):
+    def get_top_targeted_accounts(self, limit: int | None = None, event_category: str | None = None):
         where_clauses = ["COALESCE(TRIM(username), '') <> ''"]
         values: list[object] = []
         normalized_event_category = (event_category or "").strip().lower()
         if normalized_event_category:
             where_clauses.append("LOWER(COALESCE(event_category, '')) = ?")
             values.append(normalized_event_category)
+
+        normalized_limit = None if limit is None or int(limit) <= 0 else int(limit)
+        limit_sql = "LIMIT ?" if normalized_limit is not None else ""
 
         with self._connect() as conn:
             cursor = conn.cursor()
@@ -652,14 +699,14 @@ class LoginDatabase:
                 WHERE {" AND ".join(where_clauses)}
                 GROUP BY username
                 ORDER BY failed_events DESC, total_events DESC, last_seen DESC
-                LIMIT ?
+                {limit_sql}
                 """,
-                (*values, limit),
+                (*values, normalized_limit) if normalized_limit is not None else tuple(values),
             )
             return [dict(row) for row in cursor.fetchall()]
 
     def get_failed_attempts_count(self, ip_address: str, minutes: int = 15) -> int:
-        time_threshold_iso = (datetime.now() - timedelta(minutes=minutes)).isoformat()
+        time_threshold_iso = (app_now() - timedelta(minutes=minutes)).isoformat()
 
         with self._connect() as conn:
             cursor = conn.cursor()
@@ -678,7 +725,7 @@ class LoginDatabase:
             return result[0] if result else 0
 
     def get_failure_context(self, ip_address: str, minutes: int = 15):
-        time_threshold_iso = (datetime.now() - timedelta(minutes=minutes)).isoformat()
+        time_threshold_iso = (app_now() - timedelta(minutes=minutes)).isoformat()
 
         with self._connect() as conn:
             cursor = conn.cursor()
@@ -690,7 +737,8 @@ class LoginDatabase:
                     GROUP_CONCAT(DISTINCT CASE WHEN TRIM(COALESCE(username, '')) <> '' THEN username END) AS usernames_csv,
                     SUM(
                         CASE
-                            WHEN LOWER(COALESCE(reason, '')) LIKE '%пользователь не найден%'
+                            WHEN COALESCE(reason, '') LIKE '%Пользователь не найден%'
+                                OR COALESCE(reason, '') LIKE '%пользователь не найден%'
                                 OR LOWER(COALESCE(reason, '')) LIKE '%invalid user%'
                                 OR LOWER(COALESCE(reason, '')) LIKE '%unknown user%'
                                 OR LOWER(COALESCE(reason, '')) LIKE '%not found%'
@@ -726,7 +774,7 @@ class LoginDatabase:
                 "ip_addresses": [],
             }
 
-        time_threshold_iso = (datetime.now() - timedelta(minutes=minutes)).isoformat()
+        time_threshold_iso = (app_now() - timedelta(minutes=minutes)).isoformat()
 
         with self._connect() as conn:
             cursor = conn.cursor()
@@ -757,7 +805,7 @@ class LoginDatabase:
     def add_ip_block(self, ip_address: str, reason: str, duration_minutes: int = None, is_permanent: bool = False) -> bool:
         blocked_until = None
         if not is_permanent and duration_minutes:
-            blocked_until = (datetime.now() + timedelta(minutes=duration_minutes)).isoformat()
+            blocked_until = (app_now() + timedelta(minutes=duration_minutes)).isoformat()
 
         with self._connect() as conn:
             cursor = conn.cursor()
@@ -783,8 +831,8 @@ class LoginDatabase:
         blocked_until = item.get("blocked_until")
         if blocked_until:
             try:
-                blocked_until_dt = datetime.fromisoformat(blocked_until)
-                item["seconds_remaining"] = max(0, int((blocked_until_dt - datetime.now()).total_seconds()))
+                blocked_until_dt = parse_app_datetime(blocked_until)
+                item["seconds_remaining"] = max(0, int((blocked_until_dt - app_now()).total_seconds())) if blocked_until_dt else 0
             except ValueError:
                 item["seconds_remaining"] = None
         else:
@@ -814,9 +862,9 @@ class LoginDatabase:
                 return True, f"🚫 Постоянная блокировка: {reason}"
 
             if blocked_until:
-                blocked_until_dt = datetime.fromisoformat(blocked_until)
-                if datetime.now() < blocked_until_dt:
-                    remaining = blocked_until_dt - datetime.now()
+                blocked_until_dt = parse_app_datetime(blocked_until)
+                if blocked_until_dt and app_now() < blocked_until_dt:
+                    remaining = blocked_until_dt - app_now()
                     minutes = max(1, int(remaining.total_seconds() / 60))
                     return True, f"⏱️ IP заблокирован на {minutes} мин: {reason}"
 
@@ -833,7 +881,7 @@ class LoginDatabase:
                 DELETE FROM ip_blocks
                 WHERE is_permanent = 0 AND blocked_until < ?
                 """,
-                (datetime.now().isoformat(),),
+                (app_now_iso(),),
             )
             conn.commit()
 

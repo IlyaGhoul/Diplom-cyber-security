@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cyber Vis — дополнительные функции</title>
+    <style>
+        :root {
+            --bg: #08111f;
+            --panel: #0e1a31;
+            --panel-soft: #132340;
+            --text: #eaf2ff;
+            --muted: #9db0cf;
+            --accent: #2fc3ff;
+            --border: rgba(108, 148, 214, 0.24);
+        }
+
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: "Segoe UI", Tahoma, sans-serif;
+            background:
+                radial-gradient(circle at top left, rgba(27, 91, 150, 0.28), transparent 26%),
+                radial-gradient(circle at top right, rgba(117, 66, 184, 0.18), transparent 24%),
+                var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+        }
+
+        .wrap {
+            width: min(1180px, calc(100% - 48px));
+            margin: 32px auto 48px;
+        }
+
+        .hero,
+        .section {
+            background: linear-gradient(180deg, rgba(14, 26, 49, 0.96), rgba(10, 18, 34, 0.96));
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            box-shadow: 0 24px 60px rgba(3, 8, 20, 0.34);
+        }
+
+        .hero {
+            padding: 28px 30px;
+            margin-bottom: 24px;
+        }
+
+        .hero h1 {
+            margin: 0 0 12px;
+            font-size: 36px;
+            line-height: 1.15;
+        }
+
+        .hero p,
+        .hero li,
+        .section p,
+        .section li {
+            color: var(--muted);
+            margin: 0 0 10px;
+        }
+
+        .meta {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+            margin-top: 18px;
+        }
+
+        .meta-card {
+            padding: 14px 16px;
+            background: rgba(19, 35, 64, 0.72);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+        }
+
+        .meta-card strong {
+            display: block;
+            color: var(--text);
+            margin-bottom: 4px;
+        }
+
+        .section {
+            padding: 24px;
+            margin-bottom: 22px;
+        }
+
+        .section h2 {
+            margin: 0 0 10px;
+            font-size: 28px;
+            line-height: 1.2;
+        }
+
+        .section h3 {
+            margin: 18px 0 8px;
+            font-size: 20px;
+            line-height: 1.3;
+        }
+
+        .section ul {
+            margin: 0 0 12px 20px;
+            padding: 0;
+        }
+
+        figure {
+            margin: 18px 0 0;
+            padding: 16px;
+            background: rgba(7, 14, 28, 0.78);
+            border: 1px solid rgba(108, 148, 214, 0.18);
+            border-radius: 18px;
+        }
+
+        img {
+            width: 100%;
+            height: auto;
+            border-radius: 12px;
+            display: block;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        figcaption {
+            color: var(--muted);
+            margin-top: 10px;
+            font-size: 14px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+        }
+
+        @media (min-width: 980px) {
+            .grid.two {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+
+        .note {
+            padding: 14px 16px;
+            border-radius: 16px;
+            background: rgba(47, 195, 255, 0.08);
+            border: 1px solid rgba(47, 195, 255, 0.16);
+            color: var(--text);
+        }
+
+        code {
+            color: #8fe6ff;
+            font-family: Consolas, "Courier New", monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <section class="hero">
+            <h1>Дополнительные функции Cyber Vis</h1>
+            <p>
+                Этот файл собран как отдельное приложение к разделу 2.3 и показывает не только базовые экраны программы,
+                но и дополнительные рабочие функции текущей auth-only версии комплекса:
+                фильтрацию архива, классификацию событий, автоматическую блокировку IP-адресов,
+                аналитическую обработку выборки и доступные методы API.
+            </p>
+            <div class="meta">
+                <div class="meta-card">
+                    <strong>Тестовый сценарий</strong>
+                    1 успешный вход и 3 ошибки авторизации с одного IP для демонстрации защиты.
+                </div>
+                <div class="meta-card">
+                    <strong>Источник данных</strong>
+                    Реальный backend <code>https://api.cybattack.ru</code> и текущая база SQLite.
+                </div>
+                <div class="meta-card">
+                    <strong>Где лежат скриншоты</strong>
+                    <code>diploma_materials/screenshots/extra/</code>
+                </div>
+            </div>
+        </section>
+
+        <section class="section">
+            <h2>1. Общий вид оперативной панели</h2>
+            <p>
+                Оперативная панель объединяет ключевые функции программы в одном экране:
+                текущие счетчики потока, круговую диаграмму состава событий, архив авторизации,
+                живую ленту и блок временных блокировок. Такой экран удобно использовать в дипломе
+                как общий пример работы комплекса после поступления событий на сервер.
+            </p>
+            <ul>
+                <li>Показывает число успешных и неуспешных входов.</li>
+                <li>Отображает количество событий за последние 10 минут.</li>
+                <li>Фиксирует число активных блокировок и high-risk событий.</li>
+                <li>Обновляется без перезагрузки страницы за счет WebSocket.</li>
+            </ul>
+            <figure>
+                <img src="../screenshots/extra/monitor_tall_functions.png" alt="Полный вид оперативной панели Cyber Vis" loading="lazy">
+                <figcaption>Полный экран оперативной панели с историей авторизации и активной блокировкой IP-адреса.</figcaption>
+            </figure>
+        </section>
+
+        <section class="section">
+            <h2>2. Фильтрация архива событий</h2>
+            <p>
+                Архив авторизации можно фильтровать по нескольким параметрам. Эта функция позволяет быстро
+                выделить нужные записи из общей истории и использовать программу не только как realtime-панель,
+                но и как средство анализа сохраненной выборки.
+            </p>
+            <ul>
+                <li>Фильтр по имени пользователя.</li>
+                <li>Фильтр по IP-адресу.</li>
+                <li>Фильтр по типу события.</li>
+                <li>Фильтр по уровню риска.</li>
+                <li>Фильтр по временному интервалу.</li>
+            </ul>
+            <figure>
+                <img src="../screenshots/extra/07_archive_filters.png" alt="Фильтры архива в оперативной панели" loading="lazy">
+                <figcaption>Панель фильтрации архива авторизации в разделе «История и реакция».</figcaption>
+            </figure>
+        </section>
+
+        <section class="section">
+            <h2>3. Архив авторизации и классификация событий</h2>
+            <p>
+                Архив показывает уже сохраненные события в читаемом виде. Каждая карточка содержит
+                пользователя, IP-адрес, источник события, уровень риска, тип события и краткое описание причины.
+                В текущем сценарии показаны успешный вход, ошибки авторизации и событие типа <code>brute_force</code>.
+            </p>
+            <ul>
+                <li>Успешный вход помечается зеленой карточкой.</li>
+                <li>Ошибка авторизации и инциденты показываются как отдельные карточки архива.</li>
+                <li>Тип атаки и уровень риска отображаются отдельными метками.</li>
+                <li>Пользователь может открыть дополнительные сведения по карточке.</li>
+            </ul>
+            <figure>
+                <img src="../screenshots/extra/08_auth_archive_cards.png" alt="Архив карточек авторизации" loading="lazy">
+                <figcaption>Карточки архива авторизации: brute force, ошибки входа и успешная авторизация.</figcaption>
+            </figure>
+        </section>
+
+        <section class="section">
+            <h2>4. Автоматическая блокировка IP-адреса</h2>
+            <p>
+                После трех неудачных попыток входа за 15 минут сервер включает автоматическую защиту
+                и добавляет IP-адрес в список временных блокировок. Это показывает, что программа не только
+                визуализирует события, но и выполняет простую защитную реакцию.
+            </p>
+            <div class="note">
+                В текущей конфигурации IP блокируется на 10 минут при <strong>3 и более ошибках за 15 минут</strong>.
+            </div>
+            <figure>
+                <img src="../screenshots/extra/09_ip_blocking_panel.png" alt="Блокировки авторизации в Cyber Vis" loading="lazy">
+                <figcaption>Карточка временной блокировки IP-адреса после серии неуспешных входов.</figcaption>
+            </figure>
+        </section>
+
+        <section class="section">
+            <h2>5. Аналитический раздел</h2>
+            <p>
+                Раздел аналитики предназначен для обобщенного анализа накопленных событий. Он показывает
+                не единичную запись, а поведение выборки: сводные показатели, распределение по времени,
+                по странам, по критичности и по активным временным интервалам.
+            </p>
+            <ul>
+                <li>Отображает общее число событий в выборке.</li>
+                <li>Показывает количество high-risk событий и активных блокировок.</li>
+                <li>Строит графики динамики событий и распределения по датам.</li>
+                <li>Отображает аналитические срезы по источникам и активности.</li>
+            </ul>
+            <figure>
+                <img src="../screenshots/extra/analytics_full_functions.png" alt="Раздел аналитики Cyber Vis" loading="lazy">
+                <figcaption>Раздел аналитики с обновленными метриками после поступления тестовых auth-событий.</figcaption>
+            </figure>
+        </section>
+
+        <section class="section">
+            <h2>6. Документация API</h2>
+            <p>
+                Серверная часть Cyber Vis предоставляет автогенерируемую документацию FastAPI.
+                Через нее можно проверить доступные методы и структуру запросов без просмотра исходного кода.
+                Это полезно как для тестирования, так и для демонстрации архитектуры программы.
+            </p>
+            <ul>
+                <li><code>POST /api/auth/login</code> — передача события авторизации.</li>
+                <li><code>POST /api/events/ingest</code> — прием строки журнала авторизации.</li>
+                <li><code>GET /api/stats</code> — сводные показатели.</li>
+                <li><code>GET /api/attempts</code> — архив событий.</li>
+                <li><code>GET /api/blocked-ips</code> — текущие блокировки.</li>
+                <li><code>GET /api/chart_data</code> и <code>GET /api/analytics/summary</code> — данные для аналитики.</li>
+            </ul>
+            <figure>
+                <img src="../screenshots/extra/api_docs_functions.png" alt="Документация API Cyber Vis" loading="lazy">
+                <figcaption>Документация API, автоматически сформированная FastAPI для текущей версии программы.</figcaption>
+            </figure>
+        </section>
+    </div>
+</body>
+</html>

@@ -1,0 +1,46 @@
+[
+  {
+    "description": "Успешный вход",
+    "payload": {
+      "username": "ilya",
+      "password": "1111",
+      "client_type": "desktop",
+      "user_agent": "Cyber Vis Desktop",
+      "ip_address": "203.0.113.10"
+    },
+    "expected_attack_type": "successful_login",
+    "expected_threat_level": "low"
+  },
+  {
+    "description": "Ошибка авторизации",
+    "payload": {
+      "username": "ilya",
+      "password": "wrong",
+      "client_type": "desktop",
+      "user_agent": "Cyber Vis Desktop",
+      "ip_address": "203.0.113.10"
+    },
+    "expected_attack_type": "failed_login",
+    "expected_threat_level": "medium"
+  },
+  {
+    "description": "Brute force",
+    "steps": "Повторить ошибочный вход 3 раза с одного IP за 15 минут",
+    "expected_attack_type": "brute_force",
+    "expected_threat_level": "high",
+    "expected_reaction": "IP блокируется на 10 минут"
+  },
+  {
+    "description": "Password spraying",
+    "steps": "С одного IP выполнить ошибки входа для нескольких учетных записей",
+    "expected_attack_type": "password_spraying",
+    "expected_threat_level": "high"
+  },
+  {
+    "description": "Account enumeration",
+    "steps": "Выполнить несколько попыток входа по несуществующим пользователям",
+    "expected_attack_type": "account_enumeration",
+    "expected_threat_level": "high"
+  }
+]
+

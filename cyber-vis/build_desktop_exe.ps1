@@ -2,13 +2,30 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$pythonExe = Join-Path $repoRoot ".tools\\python312\\python.exe"
 $appScript = Join-Path $PSScriptRoot "desktop_app.py"
 $iconPath = Join-Path $PSScriptRoot "assets\\desktop_icon.ico"
 $desktopExe = Join-Path ([Environment]::GetFolderPath("Desktop")) "Cyber Vis Desktop.exe"
 
-if (-not (Test-Path $pythonExe)) {
-    throw "Python interpreter not found: $pythonExe"
+function Get-AvailablePython {
+    $candidates = @(
+        (Join-Path $repoRoot ".tools\\python312\\python.exe"),
+        "C:\\Users\\user\\AppData\\Local\\Programs\\Python\\Python311\\python.exe",
+        "C:\\Users\\user\\AppData\\Local\\Programs\\Python\\Python312\\python.exe",
+        "C:\\Users\\user\\AppData\\Local\\Programs\\Python\\Python313\\python.exe"
+    )
+
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path $candidate)) {
+            return $candidate
+        }
+    }
+
+    return $null
+}
+
+$pythonExe = Get-AvailablePython
+if (-not $pythonExe) {
+    throw "Python interpreter not found. Checked bundled and common local Python paths."
 }
 
 if (-not (Test-Path $iconPath)) {
@@ -20,6 +37,9 @@ if (-not (Test-Path $iconPath)) {
     --clean `
     --onefile `
     --windowed `
+    --exclude-module PyQt5 `
+    --exclude-module PySide2 `
+    --exclude-module PySide6 `
     --name "Cyber Vis Desktop" `
     --icon $iconPath `
     --add-data "$PSScriptRoot\\assets;assets" `

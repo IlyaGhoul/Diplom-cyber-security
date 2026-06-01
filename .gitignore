@@ -406,5 +406,14 @@ FodyWeavers.xsd
 *.msm
 *.msp
 
+# Local packaging outputs for Cyber Vis desktop builds
+/build/
+/build_win7/
+/dist/
+/dist_win7/
+/Cyber Vis Desktop.spec
+/Cyber_Vis_diploma_materials.zip
+/_theory_compare.docx
+
 # JetBrains Rider
 *.sln.iml

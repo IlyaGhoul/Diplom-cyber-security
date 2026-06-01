@@ -1,0 +1,140 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1700" height="1120" viewBox="0 0 1700 1120">
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#9b111e"/>
+    </marker>
+    <style>
+      .bg { fill: #fffdf3; }
+      .lane-head { fill: #fff3a6; stroke: #9b111e; stroke-width: 4; }
+      .lane { fill: none; stroke: #9b111e; stroke-width: 4; }
+      .box { fill: #fff8b8; stroke: #9b111e; stroke-width: 3; }
+      .box-alt { fill: #eaf7ff; stroke: #0f6e91; stroke-width: 3; }
+      .text { font-family: Arial, sans-serif; font-size: 24px; font-weight: 700; fill: #141414; }
+      .small { font-family: Arial, sans-serif; font-size: 20px; font-weight: 700; fill: #141414; }
+      .note { font-family: Arial, sans-serif; font-size: 18px; font-weight: 700; fill: #0f415c; }
+      .line { fill: none; stroke: #9b111e; stroke-width: 3; marker-end: url(#arrow); }
+      .line-alt { fill: none; stroke: #0f6e91; stroke-width: 3; stroke-dasharray: 10 8; marker-end: url(#arrow); }
+      .start { fill: #9b111e; }
+      .end { fill: #fff; stroke: #9b111e; stroke-width: 5; }
+    </style>
+  </defs>
+
+  <rect class="bg" width="1700" height="1120"/>
+
+  <g transform="translate(40,60)">
+    <rect class="lane" x="0" y="0" width="270" height="980"/>
+    <rect class="lane-head" x="0" y="0" width="270" height="48"/>
+    <text class="small" x="135" y="32" text-anchor="middle">Пользователь</text>
+
+    <rect class="lane" x="270" y="0" width="270" height="980"/>
+    <rect class="lane-head" x="270" y="0" width="270" height="48"/>
+    <text class="small" x="405" y="32" text-anchor="middle">Desktop-клиент</text>
+
+    <rect class="lane" x="540" y="0" width="270" height="980"/>
+    <rect class="lane-head" x="540" y="0" width="270" height="48"/>
+    <text class="small" x="675" y="32" text-anchor="middle">log_watcher</text>
+
+    <rect class="lane" x="810" y="0" width="270" height="980"/>
+    <rect class="lane-head" x="810" y="0" width="270" height="48"/>
+    <text class="small" x="945" y="32" text-anchor="middle">Сервер FastAPI</text>
+
+    <rect class="lane" x="1080" y="0" width="270" height="980"/>
+    <rect class="lane-head" x="1080" y="0" width="270" height="48"/>
+    <text class="small" x="1215" y="32" text-anchor="middle">База SQLite</text>
+
+    <rect class="lane" x="1350" y="0" width="270" height="980"/>
+    <rect class="lane-head" x="1350" y="0" width="270" height="48"/>
+    <text class="small" x="1485" y="32" text-anchor="middle">Web-интерфейс</text>
+
+    <circle class="start" cx="135" cy="88" r="20"/>
+
+    <rect class="box" x="34" y="140" rx="18" ry="18" width="202" height="78"/>
+    <text class="small" x="135" y="172" text-anchor="middle">Открывает</text>
+    <text class="small" x="135" y="198" text-anchor="middle">desktop-клиент</text>
+
+    <rect class="box" x="34" y="270" rx="18" ry="18" width="202" height="86"/>
+    <text class="small" x="135" y="304" text-anchor="middle">Вводит логин</text>
+    <text class="small" x="135" y="330" text-anchor="middle">и пароль</text>
+
+    <rect class="box" x="305" y="270" rx="18" ry="18" width="200" height="86"/>
+    <text class="small" x="405" y="304" text-anchor="middle">POST</text>
+    <text class="small" x="405" y="330" text-anchor="middle">/api/auth/login</text>
+
+    <rect class="box-alt" x="575" y="460" rx="18" ry="18" width="200" height="92"/>
+    <text class="small" x="675" y="493" text-anchor="middle">Читает строку</text>
+    <text class="small" x="675" y="519" text-anchor="middle">журнала</text>
+
+    <rect class="box-alt" x="575" y="600" rx="18" ry="18" width="200" height="92"/>
+    <text class="small" x="675" y="633" text-anchor="middle">POST</text>
+    <text class="small" x="675" y="659" text-anchor="middle">/api/events/ingest</text>
+
+    <rect class="box" x="842" y="270" rx="18" ry="18" width="206" height="86"/>
+    <text class="small" x="945" y="304" text-anchor="middle">Принимает</text>
+    <text class="small" x="945" y="330" text-anchor="middle">событие</text>
+
+    <rect class="box" x="842" y="398" rx="18" ry="18" width="206" height="86"/>
+    <text class="small" x="945" y="430" text-anchor="middle">Проверяет</text>
+    <text class="small" x="945" y="456" text-anchor="middle">блокировку IP</text>
+
+    <rect class="box" x="842" y="526" rx="18" ry="18" width="206" height="86"/>
+    <text class="small" x="945" y="558" text-anchor="middle">Проверяет</text>
+    <text class="small" x="945" y="584" text-anchor="middle">логин и пароль</text>
+
+    <rect class="box" x="842" y="654" rx="18" ry="18" width="206" height="86"/>
+    <text class="small" x="945" y="686" text-anchor="middle">Классифицирует</text>
+    <text class="small" x="945" y="712" text-anchor="middle">тип и риск</text>
+
+    <rect class="box" x="842" y="782" rx="18" ry="18" width="206" height="86"/>
+    <text class="small" x="945" y="814" text-anchor="middle">Проверяет</text>
+    <text class="small" x="945" y="840" text-anchor="middle">автоблокировку</text>
+
+    <rect class="box" x="1114" y="654" rx="18" ry="18" width="202" height="86"/>
+    <text class="small" x="1215" y="686" text-anchor="middle">Сохраняет</text>
+    <text class="small" x="1215" y="712" text-anchor="middle">login_attempts</text>
+
+    <rect class="box" x="1114" y="782" rx="18" ry="18" width="202" height="86"/>
+    <text class="small" x="1215" y="814" text-anchor="middle">Обновляет</text>
+    <text class="small" x="1215" y="840" text-anchor="middle">ip_blocks</text>
+
+    <rect class="box" x="842" y="910" rx="18" ry="18" width="206" height="86"/>
+    <text class="small" x="945" y="942" text-anchor="middle">Отправляет</text>
+    <text class="small" x="945" y="968" text-anchor="middle">WebSocket</text>
+
+    <rect class="box" x="1384" y="526" rx="18" ry="18" width="202" height="86"/>
+    <text class="small" x="1485" y="548" text-anchor="middle">Получает данные</text>
+    <text class="small" x="1485" y="574" text-anchor="middle">через REST API</text>
+    <text class="small" x="1485" y="600" text-anchor="middle">FastAPI</text>
+
+    <rect class="box" x="1384" y="700" rx="18" ry="18" width="202" height="86"/>
+    <text class="small" x="1485" y="732" text-anchor="middle">Показывает</text>
+    <text class="small" x="1485" y="758" text-anchor="middle">мониторинг</text>
+
+    <rect class="box" x="1384" y="846" rx="18" ry="18" width="202" height="86"/>
+    <text class="small" x="1485" y="878" text-anchor="middle">Обновляет</text>
+    <text class="small" x="1485" y="904" text-anchor="middle">аналитику</text>
+
+    <circle class="end" cx="1485" cy="972" r="18"/>
+    <circle class="start" cx="1485" cy="972" r="9"/>
+
+    <path class="line" d="M135 108 L135 140"/>
+    <path class="line" d="M135 218 L135 270"/>
+    <path class="line" d="M236 313 L305 313"/>
+    <path class="line" d="M505 313 L842 313"/>
+    <path class="line" d="M945 356 L945 398"/>
+    <path class="line" d="M945 484 L945 526"/>
+    <path class="line" d="M945 612 L945 654"/>
+    <path class="line" d="M1048 697 L1114 697"/>
+    <path class="line" d="M945 740 L945 782"/>
+    <path class="line" d="M1048 825 L1114 825"/>
+    <path class="line" d="M945 868 L945 910"/>
+    <path class="line" d="M1048 953 L1384 743"/>
+    <path class="line" d="M1485 612 L1485 700"/>
+    <path class="line" d="M1485 786 L1485 846"/>
+    <path class="line" d="M1485 932 L1485 954"/>
+
+    <path class="line-alt" d="M675 552 L675 600"/>
+    <path class="line-alt" d="M775 646 C820 646 812 313 842 313"/>
+    <text class="note" x="675" y="430" text-anchor="middle">Альтернативный вход: файл журнала</text>
+    <text class="note" x="1215" y="630" text-anchor="middle">История и блокировки</text>
+  </g>
+</svg>

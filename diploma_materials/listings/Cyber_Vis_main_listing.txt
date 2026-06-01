@@ -1,0 +1,1354 @@
+Приложение А. Основной листинг программы Cyber Vis
+Документ содержит ключевые фрагменты исходного кода.
+
+Листинг 1. Сервер FastAPI: прием, классификация и передача событий
+Файл: cyber-vis/server.py
+Фрагмент: модели запросов и создание FastAPI-приложения (строки 1-85)
+0001 | """FastAPI-сервер для визуализации событий безопасности в реальном времени."""
+0002 | 
+0003 | from __future__ import annotations
+0004 | 
+0005 | import asyncio
+0006 | import hashlib
+0007 | import ipaddress
+0008 | import json
+0009 | import logging
+0010 | import os
+0011 | import sqlite3
+0012 | import sys
+0013 | import time
+0014 | from collections import Counter
+0015 | from concurrent.futures import ThreadPoolExecutor, as_completed
+0016 | from datetime import datetime
+0017 | from typing import Optional
+0018 | 
+0019 | import requests
+0020 | import uvicorn
+0021 | from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
+0022 | from fastapi.middleware.cors import CORSMiddleware
+0023 | from pydantic import BaseModel
+0024 | 
+0025 | from database import db
+0026 | from log_parser import parse_security_event
+0027 | 
+0028 | 
+0029 | for stream in (sys.stdout, sys.stderr):
+0030 |     if hasattr(stream, "reconfigure"):
+0031 |         try:
+0032 |             stream.reconfigure(encoding="utf-8", errors="replace")
+0033 |         except Exception:
+0034 |             pass
+0035 | 
+0036 | 
+0037 | app = FastAPI(title="API мониторинга событий безопасности Cyber Vis", version="2.0")
+0038 | 
+0039 | logger = logging.getLogger("cyber_vis")
+0040 | if not logger.handlers:
+0041 |     logging.basicConfig(level=logging.INFO, format="%(asctime)s | %(levelname)s | %(message)s")
+0042 | 
+0043 | 
+0044 | app.add_middleware(
+0045 |     CORSMiddleware,
+0046 |     allow_origins=["*"],
+0047 |     allow_credentials=True,
+0048 |     allow_methods=["*"],
+0049 |     allow_headers=["*"],
+0050 | )
+0051 | 
+0052 | 
+0053 | RAW_USERS = {
+0054 |     "ilya": "1111",
+0055 |     "admin": "admin123",
+0056 |     "test": "test123",
+0057 |     "user": "password",
+0058 |     "operator": "operator123",
+0059 |     "analyst": "analyst123",
+0060 | }
+0061 | USERS = {username: hashlib.sha256(password.encode()).hexdigest() for username, password in RAW_USERS.items()}
+0062 | 
+0063 | class LoginRequest(BaseModel):
+0064 |     username: str
+0065 |     password: str
+0066 |     client_type: str = "desktop"
+0067 |     user_agent: Optional[str] = "unknown"
+0068 |     ip_address: Optional[str] = None
+0069 | 
+0070 | 
+0071 | class LoginResponse(BaseModel):
+0072 |     success: bool
+0073 |     message: str
+0074 | 
+0075 | 
+0076 | class SecurityLogIngestRequest(BaseModel):
+0077 |     raw_message: str
+0078 |     log_source: Optional[str] = None
+0079 |     source_host: Optional[str] = None
+0080 |     service_name: Optional[str] = None
+0081 |     client_type: str = "log_agent"
+0082 |     user_agent: Optional[str] = "log_watcher/1.0"
+0083 |     ingest_method: str = "log_watcher"
+0084 | 
+0085 | 
+
+Фрагмент: классификация событий авторизации (строки 392-433)
+0392 | 
+0393 | 
+0394 | def classify_attempt(
+0395 |     success: bool,
+0396 |     failure_context: dict | None = None,
+0397 |     account_context: dict | None = None,
+0398 |     username: str | None = None,
+0399 |     reason: str = "",
+0400 | ) -> tuple[str, str]:
+0401 |     failure_context = failure_context or {}
+0402 |     account_context = account_context or {}
+0403 |     total_failures = int(failure_context.get("total_failures", 0) or 0)
+0404 |     usernames = set(failure_context.get("usernames") or [])
+0405 |     unknown_user_failures = int(failure_context.get("unknown_user_failures", 0) or 0)
+0406 |     account_failures = int(account_context.get("total_failures", 0) or 0)
+0407 | 
+0408 |     if username:
+0409 |         usernames.add(username)
+0410 |     if reason_mentions_unknown_user(reason):
+0411 |         unknown_user_failures += 1
+0412 |     if success:
+0413 |         return "successful_login", "low"
+0414 | 
+0415 |     total_failures += 1
+0416 |     account_failures += 1
+0417 | 
+0418 |     if total_failures >= 5 and len(usernames) >= 3:
+0419 |         return "password_spraying", "high"
+0420 |     if unknown_user_failures >= 3:
+0421 |         return "account_enumeration", "high"
+0422 |     if total_failures >= 3:
+0423 |         return "brute_force", "high"
+0424 |     return "failed_login", "medium"
+0425 | 
+0426 | 
+0427 | 
+0428 | def fetch_attempt_row(attempt_id: int) -> dict:
+0429 |     with sqlite3.connect(db.db_path) as conn:
+0430 |         conn.row_factory = sqlite3.Row
+0431 |         cursor = conn.cursor()
+0432 |         cursor.execute("SELECT * FROM login_attempts WHERE id = ?", (attempt_id,))
+0433 |         row = cursor.fetchone()
+
+Фрагмент: сохранение события и автоматическая блокировка IP (строки 544-626)
+0544 |         attempt_time=event_payload.get("attempt_time"),
+0545 |     )
+0546 | 
+0547 |     attempt_data = await asyncio.to_thread(fetch_attempt_row, attempt_id)
+0548 |     if attempt_data:
+0549 |         attempt_data["success"] = bool(attempt_data["success"])
+0550 | 
+0551 |     timestamp = datetime.now().isoformat()
+0552 |     await manager.broadcast({"type": "login_attempt", "data": attempt_data, "timestamp": timestamp})
+0553 |     await manager.broadcast({"type": "security_event", "data": attempt_data, "timestamp": timestamp})
+0554 |     return attempt_data
+0555 | 
+0556 | 
+0557 | async def activate_ip_block(ip_address: str, reason: str, duration_minutes: int, message: str, rule: str) -> dict | None:
+0558 |     if not ip_address:
+0559 |         return None
+0560 | 
+0561 |     db.add_ip_block(
+0562 |         ip_address,
+0563 |         reason=reason,
+0564 |         duration_minutes=duration_minutes,
+0565 |         is_permanent=False,
+0566 |     )
+0567 |     block_record = db.get_blocked_ip(ip_address) or {
+0568 |         "ip_address": ip_address,
+0569 |         "reason": reason,
+0570 |         "blocked_until": None,
+0571 |         "is_permanent": False,
+0572 |         "seconds_remaining": duration_minutes * 60 if duration_minutes else None,
+0573 |     }
+0574 |     await manager.broadcast(
+0575 |         {
+0576 |             "type": "ip_blocked",
+0577 |             "data": block_record,
+0578 |             "timestamp": datetime.now().isoformat(),
+0579 |         }
+0580 |     )
+0581 |     return {
+0582 |         "triggered": True,
+0583 |         "rule": rule,
+0584 |         "message": message,
+0585 |         "block_record": block_record,
+0586 |         "duration_minutes": duration_minutes,
+0587 |     }
+0588 | 
+0589 | 
+0590 | async def apply_auto_blocking(ip_address: str):
+0591 |     if not ip_address:
+0592 |         return None
+0593 | 
+0594 |     failed_count_15min = db.get_failed_attempts_count(ip_address, minutes=15)
+0595 |     failed_count_60min = db.get_failed_attempts_count(ip_address, minutes=60)
+0596 | 
+0597 |     if failed_count_60min >= 10:
+0598 |         protection = await activate_ip_block(
+0599 |             ip_address=ip_address,
+0600 |             reason="Слишком много неудачных попыток (10+ за час)",
+0601 |             duration_minutes=24 * 60,
+0602 |             message="IP заблокирован на 24 часа из-за большого числа ошибок входа.",
+0603 |             rule="authentication_hourly_failures",
+0604 |         )
+0605 |         return protection["message"] if protection else None
+0606 | 
+0607 |     if failed_count_15min >= 3:
+0608 |         protection = await activate_ip_block(
+0609 |             ip_address=ip_address,
+0610 |             reason="Слишком много неудачных попыток (3+ за 15 минут)",
+0611 |             duration_minutes=10,
+0612 |             message="IP заблокирован на 10 минут из-за частых ошибок входа.",
+0613 |             rule="authentication_short_failures",
+0614 |         )
+0615 |         return protection["message"] if protection else None
+0616 | 
+0617 |     return None
+0618 | 
+0619 | 
+0620 | 
+0621 | class ConnectionManager:
+0622 |     def __init__(self):
+0623 |         self.active_connections: list[WebSocket] = []
+0624 | 
+0625 |     async def connect(self, websocket: WebSocket):
+0626 |         await websocket.accept()
+
+Фрагмент: обработка входа и прием строки журнала (строки 712-835)
+0712 | @app.post("/api/auth/login", response_model=LoginResponse)
+0713 | async def login(request: LoginRequest, http_request: Request):
+0714 |     client_ip = request.ip_address or get_client_ip(http_request)
+0715 |     country_hint = get_country_hint(http_request)
+0716 | 
+0717 |     was_blocked, block_reason = db.is_ip_blocked(client_ip)
+0718 | 
+0719 |     saved_password_hash = USERS.get(request.username)
+0720 |     input_password_hash = hash_password(request.password)
+0721 | 
+0722 |     if request.username in USERS and input_password_hash == saved_password_hash:
+0723 |         is_valid = True
+0724 |         reason = "Успешная авторизация"
+0725 |         message = f"Добро пожаловать, {request.username}!"
+0726 |     else:
+0727 |         is_valid = False
+0728 |         reason = "Неверный пароль" if request.username in USERS else "Пользователь не найден"
+0729 |         message = "Неверный логин или пароль"
+0730 | 
+0731 |     # Persist blocked attempts too, so the monitor keeps the full sequence and
+0732 |     # multi-account patterns can still be classified after the IP is blocked.
+0733 |     if was_blocked:
+0734 |         logger.info("Blocked login attempt from %s: %s", client_ip, block_reason)
+0735 |         is_valid = False
+0736 |         reason = block_reason or "IP заблокирован"
+0737 |         message = block_reason or "IP заблокирован"
+0738 | 
+0739 |     failure_context = db.get_failure_context(client_ip, minutes=15) if client_ip else {}
+0740 |     account_context = db.get_account_failure_context(request.username, minutes=15)
+0741 |     attack_type, threat_level = classify_attempt(
+0742 |         is_valid,
+0743 |         failure_context=failure_context,
+0744 |         account_context=account_context,
+0745 |         username=request.username,
+0746 |         reason=reason,
+0747 |     )
+0748 |     geo = await asyncio.to_thread(get_geo_by_ip, client_ip, country_hint)
+0749 | 
+0750 |     await persist_event_record(
+0751 |         {
+0752 |             "username": request.username,
+0753 |             "ip_address": client_ip,
+0754 |             "client_type": request.client_type,
+0755 |             "success": is_valid,
+0756 |             "reason": reason,
+0757 |             "user_agent": request.user_agent,
+0758 |             "country": geo["country"],
+0759 |             "city": geo["city"],
+0760 |             "latitude": geo["latitude"],
+0761 |             "longitude": geo["longitude"],
+0762 |             "attack_type": attack_type,
+0763 |             "threat_level": threat_level,
+0764 |             "log_source": "api_login",
+0765 |             "source_host": http_request.url.hostname if http_request.url else None,
+0766 |             "service_name": "web_login",
+0767 |             "event_category": "authentication",
+0768 |             "ingest_method": "api",
+0769 |             "metadata": {
+0770 |                 "timestamp": datetime.now().isoformat(),
+0771 |                 "client_info": {
+0772 |                     "type": request.client_type,
+0773 |                     "user_agent": request.user_agent,
+0774 |                     "ip_address": client_ip,
+0775 |                     "country_hint": country_hint,
+0776 |                 },
+0777 |                 "geo": geo,
+0778 |                 "attack_type": attack_type,
+0779 |                 "threat_level": threat_level,
+0780 |             },
+0781 |         }
+0782 |     )
+0783 | 
+0784 |     if was_blocked:
+0785 |         return LoginResponse(success=False, message=message)
+0786 | 
+0787 |     if not is_valid:
+0788 |         block_message = await apply_auto_blocking(client_ip)
+0789 |         if block_message:
+0790 |             return LoginResponse(success=False, message=block_message)
+0791 | 
+0792 |     return LoginResponse(success=is_valid, message=message)
+0793 | 
+0794 | 
+0795 | @app.post("/api/events/ingest")
+0796 | async def ingest_security_event(request: SecurityLogIngestRequest):
+0797 |     parsed_event = parse_security_event(
+0798 |         request.raw_message,
+0799 |         log_source=request.log_source,
+0800 |         source_host=request.source_host,
+0801 |     )
+0802 |     if not parsed_event:
+0803 |         raise HTTPException(status_code=400, detail="Не удалось распознать формат строки журнала")
+0804 | 
+0805 |     client_ip = parsed_event.get("ip_address")
+0806 |     normalized_attack_type = (str(parsed_event.get("attack_type") or "")).strip() or None
+0807 |     normalized_threat_level = (str(parsed_event.get("threat_level") or "")).strip().lower() or None
+0808 |     if normalized_threat_level not in {"low", "medium", "high", "critical"}:
+0809 |         normalized_threat_level = None
+0810 | 
+0811 |     event_category = str(parsed_event.get("event_category") or "authentication").strip().lower()
+0812 | 
+0813 |     if event_category != "authentication":
+0814 |         raise HTTPException(status_code=400, detail="Поддерживаются только события авторизации")
+0815 | 
+0816 |     if normalized_attack_type and normalized_threat_level:
+0817 |         attack_type, threat_level = normalized_attack_type, normalized_threat_level
+0818 |     else:
+0819 |         failure_context = db.get_failure_context(client_ip, minutes=15) if client_ip else {}
+0820 |         account_context = db.get_account_failure_context(parsed_event.get("username"), minutes=15)
+0821 |         attack_type, threat_level = classify_attempt(
+0822 |             bool(parsed_event.get("success")),
+0823 |             failure_context=failure_context,
+0824 |             account_context=account_context,
+0825 |             username=parsed_event.get("username"),
+0826 |             reason=parsed_event.get("reason", ""),
+0827 |         )
+0828 | 
+0829 |     if parsed_event.get("event_id") == "4740" and not normalized_attack_type:
+0830 |         attack_type, threat_level = "brute_force", "high"
+0831 | 
+0832 |     event_log_source = parsed_event.get("log_source") or request.log_source or "log_ingest"
+0833 | 
+0834 |     geo = await asyncio.to_thread(get_geo_by_ip, client_ip, None)
+0835 |     attempt_data = await persist_event_record(
+
+Фрагмент: REST API и WebSocket для web-интерфейса (строки 873-1005)
+0873 |         "data": attempt_data,
+0874 |         "blocked_message": block_message,
+0875 |         "suppressed": False,
+0876 |         "protection": None,
+0877 |         "timestamp": datetime.now().isoformat(),
+0878 |     }
+0879 | 
+0880 | 
+0881 | @app.get("/api/stats")
+0882 | async def get_stats(event_category: str | None = None):
+0883 |     return {
+0884 |         "success": True,
+0885 |         "data": db.get_stats(event_category=event_category),
+0886 |         "timestamp": datetime.now().isoformat(),
+0887 |     }
+0888 | 
+0889 | 
+0890 | @app.get("/api/attempts")
+0891 | async def get_attempts(
+0892 |     limit: int = 100,
+0893 |     offset: int = 0,
+0894 |     username: str | None = None,
+0895 |     ip_address: str | None = None,
+0896 |     attack_type: str | None = None,
+0897 |     threat_level: str | None = None,
+0898 |     minutes: int | None = None,
+0899 |     event_category: str | None = None,
+0900 | ):
+0901 |     safe_limit = max(1, min(limit, 500))
+0902 |     safe_offset = max(0, offset)
+0903 |     attempts = db.get_recent_attempts(
+0904 |         safe_limit,
+0905 |         safe_offset,
+0906 |         username=username,
+0907 |         ip_address=ip_address,
+0908 |         attack_type=attack_type,
+0909 |         threat_level=threat_level,
+0910 |         minutes=minutes,
+0911 |         event_category=event_category,
+0912 |     )
+0913 |     total_count = db.get_attempts_count(
+0914 |         username=username,
+0915 |         ip_address=ip_address,
+0916 |         attack_type=attack_type,
+0917 |         threat_level=threat_level,
+0918 |         minutes=minutes,
+0919 |         event_category=event_category,
+0920 |     )
+0921 |     return {
+0922 |         "success": True,
+0923 |         "data": attempts,
+0924 |         "count": len(attempts),
+0925 |         "total_count": total_count,
+0926 |         "limit": safe_limit,
+0927 |         "offset": safe_offset,
+0928 |         "filters": {
+0929 |             "username": (username or "").strip() or None,
+0930 |             "ip_address": (ip_address or "").strip() or None,
+0931 |             "attack_type": (attack_type or "").strip() or None,
+0932 |             "threat_level": (threat_level or "").strip() or None,
+0933 |             "minutes": minutes,
+0934 |             "event_category": (event_category or "").strip() or None,
+0935 |         },
+0936 |         "timestamp": datetime.now().isoformat(),
+0937 |     }
+0938 | 
+0939 | 
+0940 | @app.get("/api/blocked-ips")
+0941 | async def get_blocked_ips():
+0942 |     blocked_ips = db.get_blocked_ips()
+0943 |     return {
+0944 |         "success": True,
+0945 |         "data": blocked_ips,
+0946 |         "count": len(blocked_ips),
+0947 |         "timestamp": datetime.now().isoformat(),
+0948 |     }
+0949 | 
+0950 | 
+0951 | @app.get("/api/chart_data")
+0952 | async def get_chart_data(event_category: str | None = None):
+0953 |     stats = db.get_stats(event_category=event_category)
+0954 |     attack_types = db.get_attack_type_breakdown(event_category=event_category)
+0955 |     return {
+0956 |         "success": True,
+0957 |         "data": {
+0958 |             "total": {
+0959 |                 "successful": stats["successful"],
+0960 |                 "failed": stats["failed"],
+0961 |                 "total": stats["total_attempts"],
+0962 |             },
+0963 |             "attack_types": attack_types,
+0964 |         },
+0965 |         "timestamp": datetime.now().isoformat(),
+0966 |     }
+0967 | 
+0968 | 
+0969 | @app.get("/api/analytics/summary")
+0970 | async def get_analytics_summary(limit: int = 8, event_category: str | None = None):
+0971 |     return {
+0972 |         "success": True,
+0973 |         "data": build_analytics_summary(limit, event_category=event_category),
+0974 |         "timestamp": datetime.now().isoformat(),
+0975 |     }
+0976 | 
+0977 | 
+0978 | @app.websocket("/ws/monitor")
+0979 | async def websocket_monitor(websocket: WebSocket):
+0980 |     await manager.connect(websocket)
+0981 | 
+0982 |     try:
+0983 |         current_stats = db.get_stats()
+0984 |         await manager.send_personal_message(
+0985 |             {
+0986 |                 "type": "init",
+0987 |                 "data": {
+0988 |                     "stats": current_stats,
+0989 |                     "recent_attempts": db.get_recent_attempts(20),
+0990 |                     "chart_data": {
+0991 |                         "total": {
+0992 |                             "successful": current_stats["successful"],
+0993 |                             "failed": current_stats["failed"],
+0994 |                             "total": current_stats["total_attempts"],
+0995 |                         },
+0996 |                         "attack_types": db.get_attack_type_breakdown(),
+0997 |                     },
+0998 |                     "analytics_summary": build_analytics_summary(),
+0999 |                 },
+1000 |                 "timestamp": datetime.now().isoformat(),
+1001 |             },
+1002 |             websocket,
+1003 |         )
+1004 | 
+1005 |         while True:
+
+Листинг 2. База данных SQLite
+Файл: cyber-vis/database.py
+Фрагмент: структура таблиц login_attempts и ip_blocks (строки 26-111)
+0026 |     """SQLite-хранилище для событий безопасности и визуализации атак."""
+0027 | 
+0028 |     def __init__(self, db_path=None):
+0029 |         self.db_path = db_path or os.environ.get("CYBER_VIS_DB_PATH") or "login_attempts.db"
+0030 |         self.init_database()
+0031 | 
+0032 |     def _connect(self):
+0033 |         conn = sqlite3.connect(self.db_path)
+0034 |         conn.row_factory = sqlite3.Row
+0035 |         return conn
+0036 | 
+0037 |     def init_database(self):
+0038 |         with self._connect() as conn:
+0039 |             cursor = conn.cursor()
+0040 |             cursor.execute(
+0041 |                 """
+0042 |                 CREATE TABLE IF NOT EXISTS login_attempts (
+0043 |                     id INTEGER PRIMARY KEY AUTOINCREMENT,
+0044 |                     username TEXT NOT NULL,
+0045 |                     ip_address TEXT,
+0046 |                     country TEXT,
+0047 |                     city TEXT,
+0048 |                     latitude REAL,
+0049 |                     longitude REAL,
+0050 |                     attack_type TEXT,
+0051 |                     threat_level TEXT,
+0052 |                     client_type TEXT,
+0053 |                     success BOOLEAN NOT NULL,
+0054 |                     reason TEXT,
+0055 |                     attempt_time TEXT DEFAULT CURRENT_TIMESTAMP,
+0056 |                     user_agent TEXT,
+0057 |                     metadata TEXT,
+0058 |                     log_source TEXT,
+0059 |                     source_host TEXT,
+0060 |                     service_name TEXT,
+0061 |                     event_category TEXT,
+0062 |                     raw_message TEXT,
+0063 |                     ingest_method TEXT,
+0064 |                     event_id TEXT
+0065 |                 )
+0066 |                 """
+0067 |             )
+0068 | 
+0069 |             for column_definition in (
+0070 |                 "country TEXT",
+0071 |                 "city TEXT",
+0072 |                 "latitude REAL",
+0073 |                 "longitude REAL",
+0074 |                 "attack_type TEXT",
+0075 |                 "threat_level TEXT",
+0076 |                 "log_source TEXT",
+0077 |                 "source_host TEXT",
+0078 |                 "service_name TEXT",
+0079 |                 "event_category TEXT",
+0080 |                 "raw_message TEXT",
+0081 |                 "ingest_method TEXT",
+0082 |                 "event_id TEXT",
+0083 |             ):
+0084 |                 try:
+0085 |                     cursor.execute(f"ALTER TABLE login_attempts ADD COLUMN {column_definition}")
+0086 |                 except sqlite3.OperationalError:
+0087 |                     pass
+0088 | 
+0089 |             cursor.execute(
+0090 |                 """
+0091 |                 CREATE TABLE IF NOT EXISTS ip_blocks (
+0092 |                     id INTEGER PRIMARY KEY AUTOINCREMENT,
+0093 |                     ip_address TEXT UNIQUE NOT NULL,
+0094 |                     reason TEXT,
+0095 |                     blocked_until TEXT,
+0096 |                     is_permanent BOOLEAN DEFAULT 0,
+0097 |                     created_at TEXT DEFAULT CURRENT_TIMESTAMP
+0098 |                 )
+0099 |                 """
+0100 |             )
+0101 | 
+0102 |             for statement in (
+0103 |                 "CREATE INDEX IF NOT EXISTS idx_attempt_time ON login_attempts(attempt_time DESC)",
+0104 |                 "CREATE INDEX IF NOT EXISTS idx_attempt_ip ON login_attempts(ip_address)",
+0105 |                 "CREATE INDEX IF NOT EXISTS idx_attempt_attack_type ON login_attempts(attack_type)",
+0106 |                 "CREATE INDEX IF NOT EXISTS idx_attempt_log_source ON login_attempts(log_source)",
+0107 |                 "CREATE INDEX IF NOT EXISTS idx_attempt_source_host ON login_attempts(source_host)",
+0108 |                 "CREATE INDEX IF NOT EXISTS idx_ip_blocks_address ON ip_blocks(ip_address)",
+0109 |             ):
+0110 |                 cursor.execute(statement)
+0111 | 
+
+Фрагмент: добавление события в базу (строки 115-175)
+0115 |         self,
+0116 |         username,
+0117 |         ip_address,
+0118 |         client_type,
+0119 |         success,
+0120 |         reason="",
+0121 |         user_agent="",
+0122 |         metadata=None,
+0123 |         country=None,
+0124 |         city=None,
+0125 |         latitude=None,
+0126 |         longitude=None,
+0127 |         attack_type="login_attempt",
+0128 |         threat_level="low",
+0129 |         log_source="api_login",
+0130 |         source_host=None,
+0131 |         service_name=None,
+0132 |         event_category="authentication",
+0133 |         raw_message=None,
+0134 |         ingest_method="api",
+0135 |         event_id=None,
+0136 |         attempt_time=None,
+0137 |     ):
+0138 |         with self._connect() as conn:
+0139 |             cursor = conn.cursor()
+0140 |             current_time = attempt_time or datetime.now().isoformat()
+0141 |             cursor.execute(
+0142 |                 """
+0143 |                 INSERT INTO login_attempts (
+0144 |                     username,
+0145 |                     ip_address,
+0146 |                     country,
+0147 |                     city,
+0148 |                     latitude,
+0149 |                     longitude,
+0150 |                     attack_type,
+0151 |                     threat_level,
+0152 |                     client_type,
+0153 |                     success,
+0154 |                     reason,
+0155 |                     user_agent,
+0156 |                     metadata,
+0157 |                     attempt_time,
+0158 |                     log_source,
+0159 |                     source_host,
+0160 |                     service_name,
+0161 |                     event_category,
+0162 |                     raw_message,
+0163 |                     ingest_method,
+0164 |                     event_id
+0165 |                 )
+0166 |                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+0167 |                 """,
+0168 |                 (
+0169 |                     username,
+0170 |                     ip_address,
+0171 |                     country,
+0172 |                     city,
+0173 |                     latitude,
+0174 |                     longitude,
+0175 |                     attack_type,
+
+Фрагмент: вывод истории с фильтрами (строки 247-315)
+0247 |         self,
+0248 |         limit=100,
+0249 |         offset=0,
+0250 |         username=None,
+0251 |         ip_address=None,
+0252 |         attack_type=None,
+0253 |         threat_level=None,
+0254 |         minutes=None,
+0255 |         event_category=None,
+0256 |     ):
+0257 |         where_sql, values = self._build_attempt_filters(
+0258 |             username=username,
+0259 |             ip_address=ip_address,
+0260 |             attack_type=attack_type,
+0261 |             threat_level=threat_level,
+0262 |             minutes=minutes,
+0263 |             event_category=event_category,
+0264 |         )
+0265 |         with self._connect() as conn:
+0266 |             cursor = conn.cursor()
+0267 |             cursor.execute(
+0268 |                 f"""
+0269 |                 SELECT *
+0270 |                 FROM login_attempts
+0271 |                 {where_sql}
+0272 |                 ORDER BY attempt_time DESC
+0273 |                 LIMIT ?
+0274 |                 OFFSET ?
+0275 |                 """,
+0276 |                 (*values, limit, offset),
+0277 |             )
+0278 |             return [dict(row) for row in cursor.fetchall()]
+0279 | 
+0280 |     def get_attempts_count(
+0281 |         self,
+0282 |         username=None,
+0283 |         ip_address=None,
+0284 |         attack_type=None,
+0285 |         threat_level=None,
+0286 |         minutes=None,
+0287 |         event_category=None,
+0288 |     ):
+0289 |         where_sql, values = self._build_attempt_filters(
+0290 |             username=username,
+0291 |             ip_address=ip_address,
+0292 |             attack_type=attack_type,
+0293 |             threat_level=threat_level,
+0294 |             minutes=minutes,
+0295 |             event_category=event_category,
+0296 |         )
+0297 |         with self._connect() as conn:
+0298 |             cursor = conn.cursor()
+0299 |             cursor.execute(
+0300 |                 f"SELECT COUNT(*) FROM login_attempts{where_sql}",
+0301 |                 values,
+0302 |             )
+0303 |             row = cursor.fetchone()
+0304 |             return row[0] if row else 0
+0305 | 
+0306 |     def get_attempts_missing_enrichment(self, limit=500):
+0307 |         with self._connect() as conn:
+0308 |             cursor = conn.cursor()
+0309 |             cursor.execute(
+0310 |                 """
+0311 |                 SELECT
+0312 |                     id,
+0313 |                     username,
+0314 |                     ip_address,
+0315 |                     country,
+
+Фрагмент: запись и получение блокировок IP (строки 757-835)
+0757 |     def add_ip_block(self, ip_address: str, reason: str, duration_minutes: int = None, is_permanent: bool = False) -> bool:
+0758 |         blocked_until = None
+0759 |         if not is_permanent and duration_minutes:
+0760 |             blocked_until = (datetime.now() + timedelta(minutes=duration_minutes)).isoformat()
+0761 | 
+0762 |         with self._connect() as conn:
+0763 |             cursor = conn.cursor()
+0764 |             try:
+0765 |                 cursor.execute(
+0766 |                     """
+0767 |                     INSERT OR REPLACE INTO ip_blocks (ip_address, reason, blocked_until, is_permanent)
+0768 |                     VALUES (?, ?, ?, ?)
+0769 |                     """,
+0770 |                     (ip_address, reason, blocked_until, int(is_permanent)),
+0771 |                 )
+0772 |                 conn.commit()
+0773 |                 return True
+0774 |             except sqlite3.DatabaseError:
+0775 |                 return False
+0776 | 
+0777 |     def _attach_block_runtime_fields(self, row_dict: dict) -> dict:
+0778 |         item = dict(row_dict)
+0779 |         if item.get("is_permanent"):
+0780 |             item["seconds_remaining"] = None
+0781 |             return item
+0782 | 
+0783 |         blocked_until = item.get("blocked_until")
+0784 |         if blocked_until:
+0785 |             try:
+0786 |                 blocked_until_dt = datetime.fromisoformat(blocked_until)
+0787 |                 item["seconds_remaining"] = max(0, int((blocked_until_dt - datetime.now()).total_seconds()))
+0788 |             except ValueError:
+0789 |                 item["seconds_remaining"] = None
+0790 |         else:
+0791 |             item["seconds_remaining"] = None
+0792 | 
+0793 |         return item
+0794 | 
+0795 |     def is_ip_blocked(self, ip_address: str) -> tuple[bool, str | None]:
+0796 |         with self._connect() as conn:
+0797 |             cursor = conn.cursor()
+0798 |             cursor.execute(
+0799 |                 """
+0800 |                 SELECT reason, blocked_until, is_permanent
+0801 |                 FROM ip_blocks
+0802 |                 WHERE ip_address = ?
+0803 |                 """,
+0804 |                 (ip_address,),
+0805 |             )
+0806 |             result = cursor.fetchone()
+0807 | 
+0808 |             if not result:
+0809 |                 return False, None
+0810 | 
+0811 |             reason, blocked_until, is_permanent = result
+0812 | 
+0813 |             if is_permanent:
+0814 |                 return True, f"🚫 Постоянная блокировка: {reason}"
+0815 | 
+0816 |             if blocked_until:
+0817 |                 blocked_until_dt = datetime.fromisoformat(blocked_until)
+0818 |                 if datetime.now() < blocked_until_dt:
+0819 |                     remaining = blocked_until_dt - datetime.now()
+0820 |                     minutes = max(1, int(remaining.total_seconds() / 60))
+0821 |                     return True, f"⏱️ IP заблокирован на {minutes} мин: {reason}"
+0822 | 
+0823 |                 cursor.execute("DELETE FROM ip_blocks WHERE ip_address = ?", (ip_address,))
+0824 |                 conn.commit()
+0825 | 
+0826 |             return False, None
+0827 | 
+0828 |     def get_blocked_ips(self) -> list:
+0829 |         with self._connect() as conn:
+0830 |             cursor = conn.cursor()
+0831 |             cursor.execute(
+0832 |                 """
+0833 |                 DELETE FROM ip_blocks
+0834 |                 WHERE is_permanent = 0 AND blocked_until < ?
+0835 |                 """,
+
+Листинг 3. Разбор журнала авторизации
+Файл: cyber-vis/log_parser.py
+Фрагмент: регулярные выражения, JSON-разбор и Linux auth события (строки 1-140)
+0001 | """Parsers for security event log lines from common auth sources."""
+0002 | 
+0003 | from __future__ import annotations
+0004 | 
+0005 | import json
+0006 | import re
+0007 | from datetime import datetime
+0008 | 
+0009 | 
+0010 | SYSLOG_FAILED_RE = re.compile(
+0011 |     r"^(?P<month>[A-Z][a-z]{2})\s+(?P<day>\d{1,2})\s+(?P<clock>\d{2}:\d{2}:\d{2})\s+"
+0012 |     r"(?P<host>\S+)\s+(?P<service>\w+)(?:\[\d+\])?:\s+Failed password for "
+0013 |     r"(?:(?P<invalid>invalid user)\s+)?(?P<username>\S+)\s+from\s+(?P<ip>[0-9a-fA-F:\.]+)"
+0014 | )
+0015 | 
+0016 | SYSLOG_ACCEPTED_RE = re.compile(
+0017 |     r"^(?P<month>[A-Z][a-z]{2})\s+(?P<day>\d{1,2})\s+(?P<clock>\d{2}:\d{2}:\d{2})\s+"
+0018 |     r"(?P<host>\S+)\s+(?P<service>\w+)(?:\[\d+\])?:\s+Accepted\s+"
+0019 |     r"(?P<method>\w+)\s+for\s+(?P<username>\S+)\s+from\s+(?P<ip>[0-9a-fA-F:\.]+)"
+0020 | )
+0021 | 
+0022 | PAM_FAILURE_RE = re.compile(
+0023 |     r"^(?P<month>[A-Z][a-z]{2})\s+(?P<day>\d{1,2})\s+(?P<clock>\d{2}:\d{2}:\d{2})\s+"
+0024 |     r"(?P<host>\S+)\s+(?P<service>\w+)(?:\[\d+\])?:\s+pam_unix\([^)]+\):\s+authentication failure;.*"
+0025 |     r"rhost=(?P<ip>\S+).*user=(?P<username>\S*)"
+0026 | )
+0027 | 
+0028 | WINDOWS_EVENT_RE = re.compile(
+0029 |     r"^(?P<timestamp>\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}:\d{2}(?:Z)?)\s+"
+0030 |     r"(?P<host>\S+)\s+"
+0031 |     r"(?P<channel>Security|Microsoft-Windows-Security-Auditing)\s+"
+0032 |     r"(?P<event_id>\d{4})\s+"
+0033 |     r"(?P<message>.+)$"
+0034 | )
+0035 | 
+0036 | def _parse_syslog_timestamp(month: str, day: str, clock: str) -> str:
+0037 |     current_year = datetime.now().year
+0038 |     parsed = datetime.strptime(f"{current_year} {month} {day} {clock}", "%Y %b %d %H:%M:%S")
+0039 |     return parsed.isoformat()
+0040 | 
+0041 | 
+0042 | def _extract_value(message: str, patterns: list[re.Pattern[str]]) -> str | None:
+0043 |     for pattern in patterns:
+0044 |         match = pattern.search(message)
+0045 |         if match:
+0046 |             value = match.group("value")
+0047 |             if value:
+0048 |                 return value.strip()
+0049 |     return None
+0050 | 
+0051 | 
+0052 | def _parse_json_log(raw_message: str, log_source: str | None, source_host: str | None):
+0053 |     try:
+0054 |         payload = json.loads(raw_message)
+0055 |     except json.JSONDecodeError:
+0056 |         return None
+0057 | 
+0058 |     if not isinstance(payload, dict):
+0059 |         return None
+0060 | 
+0061 |     username = payload.get("username") or payload.get("user") or payload.get("account_name") or "unknown"
+0062 |     ip_address = (
+0063 |         payload.get("ip_address")
+0064 |         or payload.get("source_ip")
+0065 |         or payload.get("src_ip")
+0066 |         or payload.get("client_ip")
+0067 |         or payload.get("source_network_address")
+0068 |     )
+0069 |     success = payload.get("success")
+0070 |     if success is None:
+0071 |         event_id = str(payload.get("event_id") or payload.get("id") or "")
+0072 |         if event_id == "4624":
+0073 |             success = True
+0074 |         elif event_id in {"4625", "4771", "4776", "4740"}:
+0075 |             success = False
+0076 | 
+0077 |     if success is None:
+0078 |         return None
+0079 | 
+0080 |     return {
+0081 |         "username": str(username or "unknown"),
+0082 |         "ip_address": str(ip_address) if ip_address else None,
+0083 |         "success": bool(success),
+0084 |         "reason": payload.get("reason") or payload.get("message") or "Событие безопасности из JSON-журнала",
+0085 |         "attempt_time": payload.get("timestamp") or payload.get("occurred_at") or datetime.now().isoformat(),
+0086 |         "log_source": log_source or payload.get("log_source") or payload.get("channel") or "json_log",
+0087 |         "source_host": source_host or payload.get("source_host") or payload.get("host") or payload.get("hostname"),
+0088 |         "service_name": payload.get("service_name") or payload.get("service"),
+0089 |         "event_category": payload.get("event_category") or "authentication",
+0090 |         "attack_type": payload.get("attack_type") or payload.get("event_type"),
+0091 |         "threat_level": payload.get("threat_level") or payload.get("severity"),
+0092 |         "event_id": str(payload.get("event_id") or payload.get("id") or "") or None,
+0093 |         "raw_message": raw_message,
+0094 |         "metadata": payload,
+0095 |     }
+0096 | 
+0097 | 
+0098 | def parse_security_event(raw_message: str, log_source: str | None = None, source_host: str | None = None):
+0099 |     raw_message = raw_message.strip()
+0100 |     if not raw_message:
+0101 |         return None
+0102 | 
+0103 |     parsed_json = _parse_json_log(raw_message, log_source, source_host)
+0104 |     if parsed_json:
+0105 |         return parsed_json
+0106 | 
+0107 |     syslog_failed = SYSLOG_FAILED_RE.match(raw_message)
+0108 |     if syslog_failed:
+0109 |         username = syslog_failed.group("username")
+0110 |         invalid_user = bool(syslog_failed.group("invalid"))
+0111 |         return {
+0112 |             "username": username,
+0113 |             "ip_address": syslog_failed.group("ip"),
+0114 |             "success": False,
+0115 |             "reason": "Пользователь не найден" if invalid_user else "Неверный пароль",
+0116 |             "attempt_time": _parse_syslog_timestamp(
+0117 |                 syslog_failed.group("month"),
+0118 |                 syslog_failed.group("day"),
+0119 |                 syslog_failed.group("clock"),
+0120 |             ),
+0121 |             "log_source": log_source or "linux_auth",
+0122 |             "source_host": source_host or syslog_failed.group("host"),
+0123 |             "service_name": syslog_failed.group("service"),
+0124 |             "event_category": "authentication",
+0125 |             "event_id": None,
+0126 |             "raw_message": raw_message,
+0127 |             "metadata": {
+0128 |                 "parser": "linux_syslog_failed_password",
+0129 |                 "invalid_user": invalid_user,
+0130 |             },
+0131 |         }
+0132 | 
+0133 |     syslog_accepted = SYSLOG_ACCEPTED_RE.match(raw_message)
+0134 |     if syslog_accepted:
+0135 |         return {
+0136 |             "username": syslog_accepted.group("username"),
+0137 |             "ip_address": syslog_accepted.group("ip"),
+0138 |             "success": True,
+0139 |             "reason": f"Успешный вход через {syslog_accepted.group('method')}",
+0140 |             "attempt_time": _parse_syslog_timestamp(
+
+Листинг 4. Модуль чтения журнала
+Файл: cyber-vis/log_watcher.py
+Фрагмент: чтение файла и отправка новых строк в API (строки 1-75)
+0001 | """Simple log tailer that forwards new security log lines to the Cyber Vis API."""
+0002 | 
+0003 | from __future__ import annotations
+0004 | 
+0005 | import argparse
+0006 | import json
+0007 | import os
+0008 | import socket
+0009 | import sys
+0010 | import time
+0011 | from pathlib import Path
+0012 | 
+0013 | import requests
+0014 | 
+0015 | 
+0016 | DEFAULT_API_BASE = "https://api.cybattack.ru"
+0017 | 
+0018 | 
+0019 | def load_env_file(path: Path):
+0020 |     if not path.exists():
+0021 |         return
+0022 | 
+0023 |     for line in path.read_text(encoding="utf-8").splitlines():
+0024 |         line = line.strip()
+0025 |         if not line or line.startswith("#") or "=" not in line:
+0026 |             continue
+0027 |         key, value = line.split("=", 1)
+0028 |         os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+0029 | 
+0030 | 
+0031 | def configure_environment():
+0032 |     script_dir = Path(__file__).resolve().parent
+0033 |     load_env_file(script_dir / ".env")
+0034 |     load_env_file(script_dir.parent / ".env")
+0035 | 
+0036 | 
+0037 | def get_api_base() -> str:
+0038 |     return os.environ.get("CYBER_VIS_API_BASE", DEFAULT_API_BASE).rstrip("/")
+0039 | 
+0040 | 
+0041 | def load_state(state_file: Path) -> dict:
+0042 |     if not state_file.exists():
+0043 |         return {}
+0044 |     try:
+0045 |         return json.loads(state_file.read_text(encoding="utf-8"))
+0046 |     except (json.JSONDecodeError, OSError):
+0047 |         return {}
+0048 | 
+0049 | 
+0050 | def save_state(state_file: Path, state: dict):
+0051 |     state_file.parent.mkdir(parents=True, exist_ok=True)
+0052 |     state_file.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+0053 | 
+0054 | 
+0055 | def send_log_line(api_base: str, payload: dict, timeout: float = 5.0):
+0056 |     response = requests.post(f"{api_base}/api/events/ingest", json=payload, timeout=timeout)
+0057 |     response.raise_for_status()
+0058 |     return response.json()
+0059 | 
+0060 | 
+0061 | def process_file(log_file: Path, state_file: Path, api_base: str, args) -> tuple[int, int]:
+0062 |     state = load_state(state_file)
+0063 |     state_key = str(log_file.resolve())
+0064 |     previous_offset = int(state.get(state_key, 0))
+0065 | 
+0066 |     if not log_file.exists():
+0067 |         raise FileNotFoundError(f"Лог-файл не найден: {log_file}")
+0068 | 
+0069 |     file_size = log_file.stat().st_size
+0070 |     if args.start_from_end and state_key not in state and not args.once:
+0071 |         previous_offset = file_size
+0072 | 
+0073 |     if previous_offset > file_size:
+0074 |         previous_offset = 0
+0075 | 
+
+Листинг 5. Desktop-клиент
+Файл: cyber-vis/desktop_app.py
+Фрагмент: поля ввода, статус и кнопки (строки 280-330)
+0280 |         self.label_2.setParent(auth_panel)
+0281 |         self.label_2.setObjectName("fieldCaption")
+0282 |         self.label_2.setText("Логин")
+0283 |         self.label_2.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignBottom)
+0284 | 
+0285 |         self.lineEdit.setParent(auth_panel)
+0286 |         self.lineEdit.setObjectName("fieldInput")
+0287 |         self.lineEdit.setPlaceholderText("Введите имя пользователя")
+0288 |         self.lineEdit.setClearButtonEnabled(True)
+0289 | 
+0290 |         self.label_3.setParent(auth_panel)
+0291 |         self.label_3.setObjectName("fieldCaption")
+0292 |         self.label_3.setText("Пароль")
+0293 |         self.label_3.setAlignment(QtCore.Qt.AlignmentFlag.AlignLeft | QtCore.Qt.AlignmentFlag.AlignBottom)
+0294 | 
+0295 |         self.lineEdit_2.setParent(auth_panel)
+0296 |         self.lineEdit_2.setObjectName("fieldInput")
+0297 |         self.lineEdit_2.setPlaceholderText("Введите пароль")
+0298 |         self.lineEdit_2.setEchoMode(QtWidgets.QLineEdit.EchoMode.Password)
+0299 | 
+0300 |         credentials_note = QtWidgets.QLabel(
+0301 |             "Кнопка входа отправляет событие авторизации, а сценарии ниже имитируют веб-активность для панели и аналитики.",
+0302 |             auth_panel,
+0303 |         )
+0304 |         credentials_note.setObjectName("credentialsNote")
+0305 |         credentials_note.setWordWrap(True)
+0306 |         credentials_note.setText(
+0307 |             "Кнопка входа отправляет событие авторизации в backend, после чего оно сразу появляется в мониторинге и аналитике."
+0308 |         )
+0309 |         self.statusFrame = QtWidgets.QFrame(auth_panel)
+0310 |         self.statusFrame.setObjectName("statusFrame")
+0311 |         self.statusFrame.setProperty("state", "idle")
+0312 |         self.statusFrame.setAttribute(QtCore.Qt.WidgetAttribute.WA_StyledBackground, True)
+0313 |         status_layout = QtWidgets.QHBoxLayout(self.statusFrame)
+0314 |         status_layout.setContentsMargins(18, 14, 18, 14)
+0315 |         status_layout.setSpacing(10)
+0316 | 
+0317 |         self.statusLabel = QtWidgets.QLabel(self.statusFrame)
+0318 |         self.statusLabel.setObjectName("statusLabel")
+0319 |         self.statusLabel.setWordWrap(True)
+0320 |         status_layout.addWidget(self.statusLabel)
+0321 | 
+0322 |         button_row = QtWidgets.QHBoxLayout()
+0323 |         button_row.setSpacing(14)
+0324 | 
+0325 |         self.pushButton.setParent(auth_panel)
+0326 |         self.pushButton.setObjectName("primaryButton")
+0327 |         self.pushButton.setText("Отправить вход")
+0328 |         self.pushButton.setCursor(QtGui.QCursor(QtCore.Qt.CursorShape.PointingHandCursor))
+0329 | 
+0330 |         self.pushButton_2.setParent(auth_panel)
+
+Фрагмент: отправка события авторизации на сервер (строки 539-625)
+0539 |     def send_data_in_thread(self) -> None:
+0540 |         username = self.lineEdit.text().strip()
+0541 |         password = self.lineEdit_2.text()
+0542 | 
+0543 |         if not username or not password:
+0544 |             self.set_status_message("Введите логин и пароль перед отправкой.", "error")
+0545 |             return
+0546 | 
+0547 |         logger.info("Запуск отправки события авторизации")
+0548 |         self.set_action_buttons_enabled(False)
+0549 |         self.pushButton.setText("Отправка...")
+0550 |         self.set_status_message("Отправляю событие авторизации на сервер.", "pending")
+0551 | 
+0552 |         thread = threading.Thread(target=self.send_data_thread, args=(username, password), daemon=True)
+0553 |         thread.start()
+0554 | 
+0555 |     def send_data_thread(self, username: str, password: str) -> None:
+0556 |         try:
+0557 |             payload = {
+0558 |                 "username": username,
+0559 |                 "password": password,
+0560 |                 "client_type": "desktop",
+0561 |                 "user_agent": "Cyber Vis Desktop",
+0562 |                 "ip_address": self.detect_ip_address(),
+0563 |             }
+0564 |             response = requests.post(
+0565 |                 f"{self.api_base}/api/auth/login",
+0566 |                 json=payload,
+0567 |                 timeout=12,
+0568 |             )
+0569 |         except requests.RequestException:
+0570 |             logger.error("Authorization request failed", exc_info=True)
+0571 |             self.sendFailed.emit("Нет связи с сервером. Проверьте подключение и попробуйте снова.")
+0572 |             return
+0573 |         except Exception:
+0574 |             logger.error("Unexpected authorization error", exc_info=True)
+0575 |             self.sendFailed.emit("Не удалось обработать запрос. Попробуйте еще раз.")
+0576 |             return
+0577 | 
+0578 |         try:
+0579 |             data = response.json()
+0580 |         except ValueError:
+0581 |             data = None
+0582 | 
+0583 |         if not response.ok:
+0584 |             logger.error("API returned HTTP %s during authorization", response.status_code)
+0585 |             self.sendFailed.emit("Сервер вернул ошибку. Попробуйте чуть позже.")
+0586 |             return
+0587 | 
+0588 |         if isinstance(data, dict) and bool(data.get("success")):
+0589 |             self.sendFinished.emit(True)
+0590 |             return
+0591 | 
+0592 |         if isinstance(data, dict) and data.get("message"):
+0593 |             self.sendFailed.emit(str(data["message"]))
+0594 |             return
+0595 | 
+0596 |         self.sendFinished.emit(False)
+0597 | 
+0598 |     def detect_ip_address(self) -> str:
+0599 |         try:
+0600 |             response = requests.get("https://api.ipify.org?format=json", timeout=2)
+0601 |             if response.ok:
+0602 |                 public_ip = response.json().get("ip")
+0603 |                 if public_ip:
+0604 |                     return public_ip
+0605 |         except Exception:
+0606 |             logger.debug("Не удалось получить публичный IP через ipify", exc_info=True)
+0607 | 
+0608 |         local_socket = None
+0609 |         try:
+0610 |             local_socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+0611 |             local_socket.connect(("8.8.8.8", 80))
+0612 |             return local_socket.getsockname()[0]
+0613 |         except Exception:
+0614 |             logger.debug("Не удалось определить outbound IP", exc_info=True)
+0615 |             return "127.0.0.1"
+0616 |         finally:
+0617 |             if local_socket is not None:
+0618 |                 try:
+0619 |                     local_socket.close()
+0620 |                 except Exception:
+0621 |                     pass
+0622 | 
+0623 |     @QtCore.pyqtSlot(bool)
+0624 |     def update_ui_after_send(self, success: bool) -> None:
+0625 |         logger.info("Обновление UI после отправки. Успех: %s", success)
+
+Листинг 6. Оперативная панель
+Файл: cybattack-main/app.js
+Фрагмент: загрузка статистики, блокировок и аналитики (строки 1220-1285)
+1220 |         latestAnalyticsSummary = null;
+1221 |         renderAnalyticsList("analyticsLogSources", "analyticsLogSourceCount", [], () => "", message);
+1222 |         renderAnalyticsList("analyticsSeverity", "analyticsSeverityCount", [], () => "", message);
+1223 |         renderAnalyticsList("analyticsTopIps", "analyticsIpsCount", [], () => "", message);
+1224 |         renderAnalyticsList("analyticsTopUsers", "analyticsUsersCount", [], () => "", message);
+1225 |         updateSignalBoard();
+1226 |     };
+1227 | 
+1228 |     const fetchJson = async (path) => {
+1229 |         const response = await fetch(`${apiBase}${path}`);
+1230 |         if (!response.ok) {
+1231 |             throw new Error(`HTTP ${response.status}`);
+1232 |         }
+1233 |         return response.json();
+1234 |     };
+1235 | 
+1236 |     const loadStats = async () => {
+1237 |         try {
+1238 |             const data = await fetchJson(`/api/stats?event_category=${encodeURIComponent(monitorEventCategory)}`);
+1239 |             if (data.success) {
+1240 |                 updateStats(data.data);
+1241 |                 updateLastUpdateTime();
+1242 |             }
+1243 |         } catch (error) {
+1244 |             console.error("Ошибка загрузки статистики:", error);
+1245 |             setText("streamStatusValue", "нет данных");
+1246 |         }
+1247 |     };
+1248 | 
+1249 |     const loadRecentAttempts = async (resetScroll = false) => {
+1250 |         try {
+1251 |             const offset = Math.max(0, (recentAttemptsPage - 1) * recentAttemptsPageSize);
+1252 |             const data = await fetchJson(buildAttemptsQuery(recentAttemptsPageSize, offset));
+1253 |             if (data.success) {
+1254 |                 recentAttempts = Array.isArray(data.data) ? data.data : [];
+1255 |                 recentAttemptsTotal = Number(data.total_count ?? data.count ?? recentAttempts.length);
+1256 |                 renderRecentAttempts(resetScroll);
+1257 |                 updateSignalBoard();
+1258 |             }
+1259 |         } catch (error) {
+1260 |             console.error("Ошибка загрузки событий:", error);
+1261 |             recentAttempts = [];
+1262 |             setRecentAttemptsUnavailable("История событий временно недоступна. Ожидаю следующий цикл обновления.");
+1263 |             updateSignalBoard();
+1264 |         }
+1265 |     };
+1266 | 
+1267 |     const loadBlockedIps = async () => {
+1268 |         try {
+1269 |             const data = await fetchJson("/api/blocked-ips");
+1270 |             if (data.success) {
+1271 |                 blockedIps = normalizeBlockedIps(data.data || []);
+1272 |                 renderBlockedIps(blockedIps);
+1273 |             }
+1274 |         } catch (error) {
+1275 |             console.error("Ошибка загрузки блокировок:", error);
+1276 |             blockedIps = normalizeBlockedIps(blockedIps);
+1277 |             renderBlockedIps(
+1278 |                 blockedIps,
+1279 |                 blockedIps.length > 0
+1280 |                     ? "Активные блокировки сохранены локально до истечения времени."
+1281 |                     : "Статус блокировок временно недоступен."
+1282 |             );
+1283 |         }
+1284 |     };
+1285 | 
+
+Фрагмент: обработка WebSocket-сообщений (строки 1410-1450)
+1410 |         if (!message || !message.type) return;
+1411 | 
+1412 |         if (message.type === "init") {
+1413 |             if (hasActiveAttemptFilters()) {
+1414 |                 loadRecentAttempts();
+1415 |             } else {
+1416 |                 recentAttempts = normalizeAttempts(message.data?.recent_attempts || [], recentAttemptsPageSize);
+1417 |                 recentAttemptsTotal = recentAttempts.length;
+1418 |                 renderRecentAttempts();
+1419 |             }
+1420 |             renderLiveAttempts(false, isSocketConnected ? "Ожидание новых событий..." : "Подключение к потоку...");
+1421 |             loadStats();
+1422 |             loadChartData();
+1423 |             loadAnalyticsSummary();
+1424 |             loadBlockedIps();
+1425 |             updateSignalBoard();
+1426 |             updateLastUpdateTime();
+1427 |             return;
+1428 |         }
+1429 | 
+1430 |         if ((message.type === "login_attempt" || message.type === "security_event") && message.data) {
+1431 |             if (!isAuthenticationAttempt(message.data)) {
+1432 |                 return;
+1433 |             }
+1434 | 
+1435 |             const changed = pushRealtimeEvent(message.data);
+1436 |             if (changed) {
+1437 |                 loadRecentAttempts();
+1438 |                 loadStats();
+1439 |                 loadChartData();
+1440 |                 loadAnalyticsSummary();
+1441 |             }
+1442 |             return;
+1443 |         }
+1444 | 
+1445 |         if (message.type === "ip_blocked") {
+1446 |             if (message.data) {
+1447 |                 mergeBlockedIp(message.data);
+1448 |                 renderBlockedIps(blockedIps);
+1449 |             }
+1450 |             loadBlockedIps();
+
+Листинг 7. Аналитика
+Файл: cybattack-main/analytics.js
+Фрагмент: загрузка данных и построение аналитических графиков (строки 941-995)
+0941 |         renderTimelineChart(timeline);
+0942 |         renderDaysChart(days);
+0943 |         renderGeoChart(countries);
+0944 |         renderHoursChart(hours);
+0945 |         renderChannelsChart(channels);
+0946 |         renderContextsChart(contexts);
+0947 |     };
+0948 | 
+0949 |     const loadBlockedIps = async () => {
+0950 |         latestBlockedIps = await fetchPayload("/api/blocked-ips", []);
+0951 |         renderAnalytics();
+0952 |     };
+0953 | 
+0954 |     const loadAnalytics = async () => {
+0955 |         const [stats, attempts, blockedIps] = await Promise.all([
+0956 |             fetchPayload("/api/stats", {}),
+0957 |             fetchPayload("/api/attempts?limit=120", []),
+0958 |             fetchPayload("/api/blocked-ips", []),
+0959 |         ]);
+0960 | 
+0961 |         latestStats = stats || {};
+0962 |         latestAttempts = normalizeAttempts(attempts || []);
+0963 |         latestBlockedIps = Array.isArray(blockedIps) ? blockedIps : [];
+0964 |         renderAnalytics();
+0965 |     };
+0966 | 
+0967 |     const requestStatsUpdate = () => {
+0968 |         if (ws && ws.readyState === WebSocket.OPEN) {
+0969 |             ws.send("get_stats");
+0970 |         }
+0971 |     };
+0972 | 
+0973 |     const handleWebSocketMessage = (message) => {
+0974 |         if (!message || !message.type) {
+0975 |             return;
+0976 |         }
+0977 | 
+0978 |         if (message.type === "init") {
+0979 |             latestStats = message.data?.stats || latestStats;
+0980 |             latestAttempts = normalizeAttempts([
+0981 |                 ...(message.data?.recent_attempts || []),
+0982 |                 ...latestAttempts,
+0983 |             ]);
+0984 |             renderAnalytics();
+0985 |             return;
+0986 |         }
+0987 | 
+0988 |         if ((message.type === "login_attempt" || message.type === "security_event") && message.data) {
+0989 |             const changed = mergeAttempt(message.data);
+0990 |             if (changed) {
+0991 |                 renderAnalytics();
+0992 |                 requestStatsUpdate();
+0993 |             }
+0994 |             return;
+0995 |         }
+
+Фрагмент: WebSocket-обновления аналитики (строки 1009-1035)
+1009 |         if (ws) {
+1010 |             ws.close();
+1011 |         }
+1012 | 
+1013 |         ws = new WebSocket(wsUrl);
+1014 | 
+1015 |         ws.onopen = () => {
+1016 |             isSocketConnected = true;
+1017 |             if (reconnectTimer) {
+1018 |                 clearTimeout(reconnectTimer);
+1019 |                 reconnectTimer = null;
+1020 |             }
+1021 |             requestStatsUpdate();
+1022 |             renderAnalytics();
+1023 |         };
+1024 | 
+1025 |         ws.onmessage = (event) => {
+1026 |             try {
+1027 |                 handleWebSocketMessage(JSON.parse(event.data));
+1028 |             } catch (error) {
+1029 |                 console.error("Ошибка парсинга WebSocket analytics:", error);
+1030 |             }
+1031 |         };
+1032 | 
+1033 |         ws.onerror = (error) => {
+1034 |             console.error("Ошибка WebSocket analytics:", error);
+1035 |         };

@@ -637,6 +637,26 @@
             padding-right: 10px;
         }
 
+        .attempts-list-compact {
+            max-height: 340px;
+            min-height: 340px;
+            padding-right: 12px;
+        }
+
+        .attempts-list-compact::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .attempts-list-compact::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.26);
+            border-radius: 999px;
+        }
+
+        .attempts-list-compact::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.18);
+            border-radius: 999px;
+        }
+
         .panel-footer {
             margin-top: 22px;
             padding-top: 18px;
@@ -1385,7 +1405,6 @@
                         <option value="">Все события</option>
                         <option value="successful_login">Успешный вход</option>
                         <option value="failed_login">Ошибка авторизации</option>
-                        <option value="suspicious_success">Подозрительный успешный вход</option>
                         <option value="brute_force">Перебор паролей</option>
                         <option value="password_spraying">Распыление паролей</option>
                         <option value="account_enumeration">Перебор пользователей</option>
@@ -1497,7 +1516,7 @@
                     <div class="panel-title">Активные IP-источники</div>
                     <div class="panel-count" id="analyticsIpsCount">0</div>
                 </div>
-                <div class="attempts-list" id="analyticsTopIps">
+                <div class="attempts-list attempts-list-compact" id="analyticsTopIps">
                     <div class="empty-state">Загрузка аналитики...</div>
                 </div>
             </div>
@@ -1507,7 +1526,7 @@
                     <div class="panel-title">Целевые учетные записи</div>
                     <div class="panel-count" id="analyticsUsersCount">0</div>
                 </div>
-                <div class="attempts-list" id="analyticsTopUsers">
+                <div class="attempts-list attempts-list-compact" id="analyticsTopUsers">
                     <div class="empty-state">Загрузка аналитики...</div>
                 </div>
             </div>
@@ -1516,6 +1535,6 @@
         <div class="last-update" id="lastUpdate">Последнее обновление: --</div>
     </div>
 
-    <script src="app.js?v=20260502-filters1" defer></script>
+    <script src="app.js?v=20260601-timezonefix1" defer></script>
 </body>
 </html>

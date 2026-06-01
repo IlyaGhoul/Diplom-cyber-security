@@ -7,6 +7,22 @@
         : (location.protocol === "https:"
             ? `wss://${location.host}/ws/monitor`
             : `ws://${location.host}/ws/monitor`);
+    const displayTimeZone = "Asia/Yekaterinburg";
+    const displayDateTimeOptions = {
+        timeZone: displayTimeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+    };
+    const displayTimeOptions = {
+        timeZone: displayTimeZone,
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+    };
 
     let ws = null;
     let totalChart = null;
@@ -86,7 +102,6 @@
 
     const attackTypeLabels = {
         successful_login: "Успешный вход",
-        suspicious_success: "Подозрительный успешный вход",
         failed_login: "Ошибка авторизации",
         brute_force: "Перебор паролей",
         password_spraying: "Распыление паролей",
@@ -95,7 +110,6 @@
 
     const attackTypeColors = {
         successful_login: "#22c55e",
-        suspicious_success: "#f59e0b",
         failed_login: "#ef4444",
         brute_force: "#f97316",
         password_spraying: "#ec4899",
@@ -105,7 +119,6 @@
     const authenticationAttackTypes = new Set([
         "successful_login",
         "failed_login",
-        "suspicious_success",
         "brute_force",
         "password_spraying",
         "account_enumeration",
@@ -261,7 +274,7 @@
     const formatDateTime = (value) => {
         if (!value) return "---";
         const parsedDate = new Date(value);
-        return Number.isNaN(parsedDate.getTime()) ? String(value) : parsedDate.toLocaleString();
+        return Number.isNaN(parsedDate.getTime()) ? String(value) : parsedDate.toLocaleString("ru-RU", displayDateTimeOptions);
     };
 
     const isAuthenticationAttempt = (attempt) => {
@@ -303,7 +316,7 @@
     const formatTimeOnly = (value) => {
         if (!value) return "--";
         const parsedDate = new Date(value);
-        return Number.isNaN(parsedDate.getTime()) ? String(value) : parsedDate.toLocaleTimeString();
+        return Number.isNaN(parsedDate.getTime()) ? String(value) : parsedDate.toLocaleTimeString("ru-RU", displayTimeOptions);
     };
 
     const parseAttemptDate = (attempt) => {
@@ -582,7 +595,7 @@
     const updateLastUpdateTime = () => {
         const lastUpdate = byId("lastUpdate");
         if (lastUpdate) {
-            lastUpdate.textContent = `Последнее обновление: ${new Date().toLocaleTimeString()}`;
+            lastUpdate.textContent = `Последнее обновление: ${new Date().toLocaleTimeString("ru-RU", displayTimeOptions)}`;
         }
     };
 
@@ -1254,7 +1267,10 @@
             const offset = Math.max(0, (recentAttemptsPage - 1) * recentAttemptsPageSize);
             const data = await fetchJson(buildAttemptsQuery(recentAttemptsPageSize, offset));
             if (data.success) {
-                recentAttempts = Array.isArray(data.data) ? data.data : [];
+                recentAttempts = normalizeAttempts(
+                    Array.isArray(data.data) ? data.data : [],
+                    recentAttemptsPageSize
+                );
                 recentAttemptsTotal = Number(data.total_count ?? data.count ?? recentAttempts.length);
                 renderRecentAttempts(resetScroll);
                 updateSignalBoard();
@@ -1288,7 +1304,7 @@
 
     const loadAnalyticsSummary = async () => {
         try {
-            const data = await fetchJson(`/api/analytics/summary?limit=8&event_category=${encodeURIComponent(monitorEventCategory)}`);
+            const data = await fetchJson(`/api/analytics/summary?event_category=${encodeURIComponent(monitorEventCategory)}`);
             if (data.success) {
                 updateAnalyticsSummary(data.data);
             }
@@ -1413,13 +1429,9 @@
         if (!message || !message.type) return;
 
         if (message.type === "init") {
-            if (hasActiveAttemptFilters()) {
-                loadRecentAttempts();
-            } else {
-                recentAttempts = normalizeAttempts(message.data?.recent_attempts || [], recentAttemptsPageSize);
-                recentAttemptsTotal = recentAttempts.length;
-                renderRecentAttempts();
-            }
+            // Hydrate the archive from the paged REST API so the first render
+            // uses the real total counter and the correct page size.
+            loadRecentAttempts();
             renderLiveAttempts(false, isSocketConnected ? "Ожидание новых событий..." : "Подключение к потоку...");
             loadStats();
             loadChartData();

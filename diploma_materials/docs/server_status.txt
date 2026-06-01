@@ -1,0 +1,3 @@
+﻿NAME                                 IMAGE                            COMMAND                  SERVICE   CREATED       STATUS          PORTS
+diplom-cyber-security-main-api-1     diplom-cyber-security-main-api   "uvicorn app:app --h…"   api       7 days ago    Up 16 minutes   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+diplom-cyber-security-main-caddy-1   caddy:2                          "caddy run --config …"   caddy     4 weeks ago   Up 16 minutes   0.0.0.0:80->80/tcp, [::]:80->80/tcp, 0.0.0.0:443->443/tcp, [::]:443->443/tcp

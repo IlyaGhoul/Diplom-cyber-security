@@ -13,7 +13,6 @@ import sys
 import time
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime
 from typing import Optional
 
 import requests
@@ -24,6 +23,7 @@ from pydantic import BaseModel
 
 from database import db
 from log_parser import parse_security_event
+from time_utils import app_now_iso
 
 
 for stream in (sys.stdout, sys.stderr):
@@ -55,6 +55,8 @@ RAW_USERS = {
     "admin": "admin123",
     "test": "test123",
     "user": "password",
+    "operator": "operator123",
+    "analyst": "analyst123",
 }
 USERS = {username: hashlib.sha256(password.encode()).hexdigest() for username, password in RAW_USERS.items()}
 
@@ -395,6 +397,7 @@ def classify_attempt(
     account_context: dict | None = None,
     username: str | None = None,
     reason: str = "",
+    username_exists: bool | None = None,
 ) -> tuple[str, str]:
     failure_context = failure_context or {}
     account_context = account_context or {}
@@ -402,20 +405,25 @@ def classify_attempt(
     usernames = set(failure_context.get("usernames") or [])
     unknown_user_failures = int(failure_context.get("unknown_user_failures", 0) or 0)
     account_failures = int(account_context.get("total_failures", 0) or 0)
+    current_unknown_user = reason_mentions_unknown_user(reason)
 
     if username:
         usernames.add(username)
-    if reason_mentions_unknown_user(reason):
+    if current_unknown_user:
         unknown_user_failures += 1
     if success:
-        if total_failures >= 3 or account_failures >= 3:
-            return "suspicious_success", "medium"
         return "successful_login", "low"
 
     total_failures += 1
     account_failures += 1
 
-    if total_failures >= 5 and len(usernames) >= 3:
+    if (
+        total_failures >= 3
+        and len(usernames) >= 3
+        and unknown_user_failures == 0
+        and username_exists is not False
+        and not current_unknown_user
+    ):
         return "password_spraying", "high"
     if unknown_user_failures >= 3:
         return "account_enumeration", "high"
@@ -434,10 +442,10 @@ def fetch_attempt_row(attempt_id: int) -> dict:
         return dict(row) if row else {}
 
 
-def build_analytics_summary(limit: int = 8, event_category: str | None = None) -> dict:
+def build_analytics_summary(limit: int | None = None, event_category: str | None = None) -> dict:
     return {
         "severity_breakdown": db.get_severity_breakdown(event_category=event_category),
-        "log_sources": db.get_log_source_breakdown(limit, event_category=event_category),
+        "log_sources": db.get_log_source_breakdown(limit or 8, event_category=event_category),
         "top_attacker_ips": db.get_top_attacker_ips(limit, event_category=event_category),
         "top_targeted_accounts": db.get_top_targeted_accounts(limit, event_category=event_category),
     }
@@ -548,7 +556,7 @@ async def persist_event_record(event_payload: dict) -> dict:
     if attempt_data:
         attempt_data["success"] = bool(attempt_data["success"])
 
-    timestamp = datetime.now().isoformat()
+    timestamp = app_now_iso()
     await manager.broadcast({"type": "login_attempt", "data": attempt_data, "timestamp": timestamp})
     await manager.broadcast({"type": "security_event", "data": attempt_data, "timestamp": timestamp})
     return attempt_data
@@ -575,7 +583,7 @@ async def activate_ip_block(ip_address: str, reason: str, duration_minutes: int,
         {
             "type": "ip_blocked",
             "data": block_record,
-            "timestamp": datetime.now().isoformat(),
+            "timestamp": app_now_iso(),
         }
     )
     return {
@@ -714,8 +722,8 @@ async def login(request: LoginRequest, http_request: Request):
     client_ip = request.ip_address or get_client_ip(http_request)
     country_hint = get_country_hint(http_request)
 
-    is_blocked, block_reason = db.is_ip_blocked(client_ip)
-    if is_blocked:
+    was_blocked, block_reason = db.is_ip_blocked(client_ip)
+    if was_blocked:
         logger.info("Blocked login attempt from %s: %s", client_ip, block_reason)
         return LoginResponse(success=False, message=block_reason)
 
@@ -739,6 +747,7 @@ async def login(request: LoginRequest, http_request: Request):
         account_context=account_context,
         username=request.username,
         reason=reason,
+        username_exists=request.username in USERS,
     )
     geo = await asyncio.to_thread(get_geo_by_ip, client_ip, country_hint)
 
@@ -762,7 +771,7 @@ async def login(request: LoginRequest, http_request: Request):
             "event_category": "authentication",
             "ingest_method": "api",
             "metadata": {
-                "timestamp": datetime.now().isoformat(),
+                "timestamp": app_now_iso(),
                 "client_info": {
                     "type": request.client_type,
                     "user_agent": request.user_agent,
@@ -816,6 +825,7 @@ async def ingest_security_event(request: SecurityLogIngestRequest):
             account_context=account_context,
             username=parsed_event.get("username"),
             reason=parsed_event.get("reason", ""),
+            username_exists=None,
         )
 
     if parsed_event.get("event_id") == "4740" and not normalized_attack_type:
@@ -847,7 +857,7 @@ async def ingest_security_event(request: SecurityLogIngestRequest):
             "event_id": parsed_event.get("event_id"),
             "attempt_time": parsed_event.get("attempt_time"),
             "metadata": {
-                "timestamp": datetime.now().isoformat(),
+                "timestamp": app_now_iso(),
                 "parser_result": parsed_event.get("metadata", {}),
                 "log_source": parsed_event.get("log_source") or request.log_source,
                 "source_host": parsed_event.get("source_host") or request.source_host,
@@ -866,7 +876,7 @@ async def ingest_security_event(request: SecurityLogIngestRequest):
         "blocked_message": block_message,
         "suppressed": False,
         "protection": None,
-        "timestamp": datetime.now().isoformat(),
+        "timestamp": app_now_iso(),
     }
 
 
@@ -875,7 +885,7 @@ async def get_stats(event_category: str | None = None):
     return {
         "success": True,
         "data": db.get_stats(event_category=event_category),
-        "timestamp": datetime.now().isoformat(),
+        "timestamp": app_now_iso(),
     }
 
 
@@ -925,7 +935,7 @@ async def get_attempts(
             "minutes": minutes,
             "event_category": (event_category or "").strip() or None,
         },
-        "timestamp": datetime.now().isoformat(),
+        "timestamp": app_now_iso(),
     }
 
 
@@ -936,7 +946,7 @@ async def get_blocked_ips():
         "success": True,
         "data": blocked_ips,
         "count": len(blocked_ips),
-        "timestamp": datetime.now().isoformat(),
+        "timestamp": app_now_iso(),
     }
 
 
@@ -954,16 +964,16 @@ async def get_chart_data(event_category: str | None = None):
             },
             "attack_types": attack_types,
         },
-        "timestamp": datetime.now().isoformat(),
+        "timestamp": app_now_iso(),
     }
 
 
 @app.get("/api/analytics/summary")
-async def get_analytics_summary(limit: int = 8, event_category: str | None = None):
+async def get_analytics_summary(limit: int | None = None, event_category: str | None = None):
     return {
         "success": True,
         "data": build_analytics_summary(limit, event_category=event_category),
-        "timestamp": datetime.now().isoformat(),
+        "timestamp": app_now_iso(),
     }
 
 
@@ -989,7 +999,7 @@ async def websocket_monitor(websocket: WebSocket):
                     },
                     "analytics_summary": build_analytics_summary(),
                 },
-                "timestamp": datetime.now().isoformat(),
+        "timestamp": app_now_iso(),
             },
             websocket,
         )
@@ -1001,7 +1011,7 @@ async def websocket_monitor(websocket: WebSocket):
 
                 if normalized == "ping":
                     await manager.send_personal_message(
-                        {"type": "pong", "timestamp": datetime.now().isoformat()},
+                        {"type": "pong", "timestamp": app_now_iso()},
                         websocket,
                     )
                 elif normalized == "get_stats":
@@ -1009,14 +1019,14 @@ async def websocket_monitor(websocket: WebSocket):
                         {
                             "type": "stats_update",
                             "data": db.get_stats(),
-                            "timestamp": datetime.now().isoformat(),
+                            "timestamp": app_now_iso(),
                         },
                         websocket,
                     )
             except asyncio.TimeoutError:
                 try:
                     await manager.send_personal_message(
-                        {"type": "keep_alive", "timestamp": datetime.now().isoformat()},
+                        {"type": "keep_alive", "timestamp": app_now_iso()},
                         websocket,
                     )
                 except Exception:

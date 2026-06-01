@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1500" height="950" viewBox="0 0 1500 950">
+  <defs>
+    <style>
+      .bg { fill: #fffdf3; }
+      .boundary { fill: #fffbc0; stroke: #9b111e; stroke-width: 4; }
+      .actor-line { stroke: #9b111e; stroke-width: 4; fill: none; }
+      .actor-text { font-family: Arial, sans-serif; font-size: 24px; font-weight: 700; fill: #141414; }
+      .case { fill: #fff8b8; stroke: #9b111e; stroke-width: 3; }
+      .case-system { fill: #eaf7ff; stroke: #0f6e91; stroke-width: 3; }
+      .text { font-family: Arial, sans-serif; font-size: 21px; font-weight: 700; fill: #141414; }
+      .small { font-family: Arial, sans-serif; font-size: 17px; font-weight: 700; fill: #0f415c; }
+      .link { stroke: #9b111e; stroke-width: 3; fill: none; }
+      .include { stroke: #0f6e91; stroke-width: 2.5; stroke-dasharray: 9 7; fill: none; marker-end: url(#arrowBlue); }
+    </style>
+    <marker id="arrowBlue" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M2,2 L10,6 L2,10 Z" fill="#0f6e91"/>
+    </marker>
+  </defs>
+
+  <rect class="bg" width="1500" height="950"/>
+
+  <g transform="translate(80,80)">
+    <rect class="boundary" x="390" y="0" width="980" height="790"/>
+    <text class="actor-text" x="1325" y="40" text-anchor="end">Cyber Vis</text>
+
+    <g transform="translate(70,90)">
+      <circle class="actor-line" cx="0" cy="0" r="15"/>
+      <path class="actor-line" d="M0 15 L0 80 M-42 38 L42 38 M0 80 L-35 132 M0 80 L35 132"/>
+      <text class="actor-text" x="0" y="170" text-anchor="middle">Пользователь</text>
+    </g>
+
+    <g transform="translate(70,360)">
+      <circle class="actor-line" cx="0" cy="0" r="15"/>
+      <path class="actor-line" d="M0 15 L0 80 M-42 38 L42 38 M0 80 L-35 132 M0 80 L35 132"/>
+      <text class="actor-text" x="0" y="170" text-anchor="middle">Оператор ИБ</text>
+    </g>
+
+    <g transform="translate(70,640)">
+      <circle class="actor-line" cx="0" cy="0" r="15"/>
+      <path class="actor-line" d="M0 15 L0 80 M-42 38 L42 38 M0 80 L-35 132 M0 80 L35 132"/>
+      <text class="actor-text" x="0" y="170" text-anchor="middle">Модуль журнала</text>
+    </g>
+
+    <ellipse class="case" cx="620" cy="100" rx="150" ry="55"/>
+    <text class="text" x="620" y="94" text-anchor="middle">Вводит логин</text>
+    <text class="text" x="620" y="121" text-anchor="middle">и пароль</text>
+
+    <ellipse class="case" cx="980" cy="100" rx="170" ry="55"/>
+    <text class="text" x="980" y="94" text-anchor="middle">Отправляет событие</text>
+    <text class="text" x="980" y="121" text-anchor="middle">авторизации</text>
+
+    <ellipse class="case" cx="620" cy="285" rx="170" ry="55"/>
+    <text class="text" x="620" y="292" text-anchor="middle">Просматривает панель</text>
+
+    <ellipse class="case" cx="980" cy="285" rx="170" ry="55"/>
+    <text class="text" x="980" y="278" text-anchor="middle">Фильтрует архив</text>
+    <text class="text" x="980" y="305" text-anchor="middle">авторизации</text>
+
+    <ellipse class="case" cx="620" cy="455" rx="170" ry="55"/>
+    <text class="text" x="620" y="462" text-anchor="middle">Просматривает аналитику</text>
+
+    <ellipse class="case" cx="980" cy="455" rx="170" ry="55"/>
+    <text class="text" x="980" y="448" text-anchor="middle">Просматривает</text>
+    <text class="text" x="980" y="475" text-anchor="middle">блокировки IP</text>
+
+    <ellipse class="case" cx="620" cy="640" rx="170" ry="55"/>
+    <text class="text" x="620" y="633" text-anchor="middle">Передает строку</text>
+    <text class="text" x="620" y="660" text-anchor="middle">журнала</text>
+
+    <ellipse class="case-system" cx="980" cy="640" rx="180" ry="55"/>
+    <text class="text" x="980" y="633" text-anchor="middle">Обрабатывает строку</text>
+    <text class="text" x="980" y="660" text-anchor="middle">журнала</text>
+
+    <ellipse class="case-system" cx="980" cy="755" rx="190" ry="55"/>
+    <text class="text" x="980" y="748" text-anchor="middle">Определяет тип события</text>
+    <text class="text" x="980" y="775" text-anchor="middle">и уровень риска</text>
+
+    <path class="link" d="M112 122 L470 100"/>
+    <path class="link" d="M112 122 L810 100"/>
+
+    <path class="link" d="M112 392 L450 285"/>
+    <path class="link" d="M112 392 L810 285"/>
+    <path class="link" d="M112 392 L450 455"/>
+    <path class="link" d="M112 392 L810 455"/>
+
+    <path class="link" d="M112 672 L450 640"/>
+
+    <path class="include" d="M770 100 L810 100"/>
+    <text class="small" x="790" y="86" text-anchor="middle">&lt;&lt;include&gt;&gt;</text>
+
+    <path class="include" d="M790 640 L800 640"/>
+    <text class="small" x="795" y="624" text-anchor="middle">&lt;&lt;include&gt;&gt;</text>
+
+    <path class="include" d="M980 695 L980 700"/>
+    <text class="small" x="1050" y="715" text-anchor="middle">&lt;&lt;include&gt;&gt;</text>
+
+    <path class="include" d="M1110 130 C1260 270 1220 640 1155 742"/>
+    <text class="small" x="1260" y="355" text-anchor="middle">внутренняя обработка</text>
+  </g>
+</svg>

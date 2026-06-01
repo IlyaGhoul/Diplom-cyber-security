@@ -6,6 +6,8 @@ import json
 import re
 from datetime import datetime
 
+from time_utils import app_now, normalize_timestamp
+
 
 SYSLOG_FAILED_RE = re.compile(
     r"^(?P<month>[A-Z][a-z]{2})\s+(?P<day>\d{1,2})\s+(?P<clock>\d{2}:\d{2}:\d{2})\s+"
@@ -34,9 +36,9 @@ WINDOWS_EVENT_RE = re.compile(
 )
 
 def _parse_syslog_timestamp(month: str, day: str, clock: str) -> str:
-    current_year = datetime.now().year
+    current_year = app_now().year
     parsed = datetime.strptime(f"{current_year} {month} {day} {clock}", "%Y %b %d %H:%M:%S")
-    return parsed.isoformat()
+    return normalize_timestamp(parsed, fallback_to_now=True)
 
 
 def _extract_value(message: str, patterns: list[re.Pattern[str]]) -> str | None:
@@ -82,7 +84,7 @@ def _parse_json_log(raw_message: str, log_source: str | None, source_host: str |
         "ip_address": str(ip_address) if ip_address else None,
         "success": bool(success),
         "reason": payload.get("reason") or payload.get("message") or "Событие безопасности из JSON-журнала",
-        "attempt_time": payload.get("timestamp") or payload.get("occurred_at") or datetime.now().isoformat(),
+        "attempt_time": normalize_timestamp(payload.get("timestamp") or payload.get("occurred_at"), fallback_to_now=True),
         "log_source": log_source or payload.get("log_source") or payload.get("channel") or "json_log",
         "source_host": source_host or payload.get("source_host") or payload.get("host") or payload.get("hostname"),
         "service_name": payload.get("service_name") or payload.get("service"),
@@ -214,7 +216,7 @@ def parse_security_event(raw_message: str, log_source: str | None = None, source
             "ip_address": ip_address,
             "success": success,
             "reason": reason_map.get(event_id, "Событие Windows Security"),
-            "attempt_time": windows_event.group("timestamp").replace(" ", "T").replace("Z", ""),
+            "attempt_time": normalize_timestamp(windows_event.group("timestamp").replace(" ", "T"), fallback_to_now=True),
             "log_source": log_source or "windows_security",
             "source_host": source_host or windows_event.group("host"),
             "service_name": "windows_security",
